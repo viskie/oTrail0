@@ -83,6 +83,23 @@ public class MoneyUpiTest {
     assertTrue(fixed.contains("am=100.00"));
   }
 
+  @Test public void preservesMerchantPayloadExactlyAtHandoff() {
+    String qr = "upi://pay?pa=tea@bank&pn=Tea%20Shop&merchantField=A%2bb&tr=Invoice9&am=10&sign=x%2By";
+    assertEquals(qr, Upi.parse(qr).forAmount(1000).toUri());
+  }
+
+  @Test public void openAmountPreservesOriginalQuery() {
+    String qr = "upi://pay?pa=tea@bank&mc=5411&custom=ab%2fc";
+    assertEquals(qr + "&am=10.00", Upi.parse(qr).forAmount(1000).toUri());
+    assertEquals(qr + "&am=10.00", Upi.parse(qr + "&am=0").forAmount(1000).toUri());
+    assertRejected(qr + "&am=0&am=10");
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void signedOpenAmountCannotBeRewritten() {
+    Upi.parse("upi://pay?pa=tea@bank&sign=abc").forAmount(1000);
+  }
+
   private static void assertRejected(String raw) {
     try {
       Upi.parse(raw);

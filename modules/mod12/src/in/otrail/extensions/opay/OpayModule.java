@@ -53,7 +53,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * oPay: offline-first UPI payment hand-off, QR, ledger, statement import,
+ * UPI-Pe: offline-first UPI payment hand-off, QR, ledger, statement import,
  * reconciliation and reporting. The module never sees a UPI PIN/OTP, never calls
  * provider-internal activities and never claims settlement from an Android result alone.
  */
@@ -223,7 +223,7 @@ public final class OpayModule implements ModuleV1 {
   private View header() {
     LinearLayout header = Ui.row(activity);
     LinearLayout titles = Ui.column(activity);
-    TextView title = Ui.label(activity, "oPay", 21, Ui.CYAN);
+    TextView title = Ui.label(activity, "UPI-Pe", 21, Ui.CYAN);
     title.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE,
         android.graphics.Typeface.BOLD));
     titles.addView(title);
@@ -439,6 +439,16 @@ public final class OpayModule implements ModuleV1 {
     if (draft.amountPaise > 0) payAmount.setText(Money.rupees(draft.amountPaise));
     payNote = Ui.input(activity, "Note (optional)");
     payNote.setText(draft.note);
+    if (draft.scanned()) {
+      payUpi.setEnabled(false);
+      payName.setEnabled(false);
+      payNote.setEnabled(false);
+      payAmount.setEnabled(!draft.hasAmount());
+      page.addView(Ui.button(activity, "Clear QR for manual payment", () -> {
+        draft = new Upi.Request();
+        show("pay");
+      }));
+    }
     page.addView(payUpi, Ui.full(44, activity));
     page.addView(payName, Ui.full(44, activity));
     page.addView(payAmount, Ui.full(44, activity));
@@ -448,13 +458,13 @@ public final class OpayModule implements ModuleV1 {
     HorizontalScrollView providers = new HorizontalScrollView(activity);
     providers.setHorizontalScrollBarEnabled(false);
     LinearLayout providerRow = Ui.row(activity);
-    providerRow.addView(providerChip("Generic UPI", ""), new LinearLayout.LayoutParams(-2, Ui.dp(activity, 34)));
+    providerRow.addView(providerChip(providerRow, "Generic UPI", ""), new LinearLayout.LayoutParams(-2, Ui.dp(activity, 34)));
     for (Providers.Provider provider : Providers.installed(activity))
-      providerRow.addView(providerChip(provider.name, provider.packageName),
+      providerRow.addView(providerChip(providerRow, provider.name, provider.packageName),
           new LinearLayout.LayoutParams(-2, Ui.dp(activity, 34)));
     providers.addView(providerRow, new HorizontalScrollView.LayoutParams(-2, -1));
     page.addView(providers, Ui.full(36, activity));
-    page.addView(Ui.label(activity, "Your UPI app asks for the account and UPI PIN. oPay never"
+    page.addView(Ui.label(activity, "Your UPI app asks for the account and UPI PIN. UPI-Pe never"
         + " sees, stores or asks for a PIN or OTP.", 9, Ui.MUTED));
 
     Button pay = Ui.primary(activity, "PAY WITH UPI", this::submitPayment);
@@ -478,6 +488,13 @@ public final class OpayModule implements ModuleV1 {
         for (OpayStore.Beneficiary beneficiary : list) {
           if (shown++ >= 8) break;
           beneficiaries.addView(beneficiaryRow(beneficiary, () -> {
+            if (draft.scanned()) {
+              draft = new Upi.Request();
+              draft.payeeAddress = beneficiary.upi;
+              draft.payeeName = beneficiary.name;
+              show("pay");
+              return;
+            }
             payUpi.setText(beneficiary.upi);
             payName.setText(beneficiary.name);
           }));
@@ -487,15 +504,21 @@ public final class OpayModule implements ModuleV1 {
     return page;
   }
 
-  private Button providerChip(String label, String packageName) {
+  private Button providerChip(LinearLayout chips, String label, String packageName) {
     Button chip = Ui.button(activity, label, () -> {
       providerPackage = packageName;
       providerName = packageName.isEmpty() ? "Generic UPI"
           : Providers.providerNameForPackage(packageName);
       setStatus("Paying with " + providerName, Ui.CYAN);
-      for (int index = 0; index < nav.getChildCount(); index++) { /* no-op */ }
-      show("pay");
+      for (int i = 0; i < chips.getChildCount(); i++) {
+        Button option = (Button) chips.getChildAt(i);
+        boolean selected = packageName.equals(option.getTag());
+        option.setTextColor(selected ? 0xff000000 : Ui.TEXT);
+        option.setBackground(Ui.panel(activity, selected ? Ui.CYAN : Ui.SURFACE_ALT,
+            selected ? Ui.CYAN : Ui.BORDER, 7));
+      }
     });
+    chip.setTag(packageName);
     chip.setTextSize(9);
     boolean active = providerPackage.equals(packageName);
     chip.setTextColor(active ? 0xff000000 : Ui.TEXT);
@@ -516,12 +539,13 @@ public final class OpayModule implements ModuleV1 {
       request.amountPaise = paise;
       request.note = payNote.getText().toString().trim();
       request.currency = Money.INR;
-      Upi.build(request);
+      if (draft.scanned()) request = draft.forAmount(paise);
+      else Upi.build(request);
     } catch (IllegalArgumentException error) {
       setStatus(error.getMessage(), Ui.RED);
       return;
     }
-    draft = request;
+    if (!draft.scanned()) draft = request;
     startPayment(request);
   }
 
@@ -649,7 +673,7 @@ public final class OpayModule implements ModuleV1 {
       }
     } catch (RuntimeException error) {
       hostLog("activity-result-failed", error);
-      setStatus("oPay could not handle the result: " + message(error), Ui.RED);
+      setStatus("UPI-Pe could not handle the result: " + message(error), Ui.RED);
     }
   }
 
@@ -1139,7 +1163,7 @@ public final class OpayModule implements ModuleV1 {
     LinearLayout page = Ui.column(activity);
     page.addView(Ui.label(activity, "Bank accounts", 14, Ui.TEXT));
     page.addView(Ui.label(activity, "Accounts label statements and transactions. The first account"
-        + " is used for new payments. oPay never stores full account numbers or bank credentials.",
+        + " is used for new payments. UPI-Pe never stores full account numbers or bank credentials.",
         9, Ui.MUTED));
     page.addView(Ui.button(activity, "+ ADD ACCOUNT", this::addAccount), Ui.full(38, activity));
     LinearLayout list = Ui.column(activity);
@@ -1202,7 +1226,7 @@ public final class OpayModule implements ModuleV1 {
   private View buildImport() {
     LinearLayout page = Ui.column(activity);
     page.addView(Ui.label(activity, "Import historical transactions", 14, Ui.TEXT));
-    page.addView(Ui.label(activity, "Statements stay on this phone. oPay reads only the file you"
+    page.addView(Ui.label(activity, "Statements stay on this phone. UPI-Pe reads only the file you"
         + " pick through Android's document picker; it never opens another app's private data.",
         9, Ui.MUTED));
     LinearLayout actions = Ui.row(activity);
@@ -1633,7 +1657,7 @@ public final class OpayModule implements ModuleV1 {
           .format(new Date()) + (kind.equals("PDF") ? ".pdf" : kind.equals("JSON")
           ? ".json" : ".csv");
       if (kind.equals("PDF")) {
-        payload = Exporter.pdf(summary, rows, range.label, "Financial report \u00b7 oPay");
+        payload = Exporter.pdf(summary, rows, range.label, "Financial report \u00b7 UPI-Pe");
         mime = "application/pdf";
       } else if (kind.equals("JSON")) {
         payload = Exporter.json(rows).getBytes(StandardCharsets.UTF_8);
@@ -1661,7 +1685,7 @@ public final class OpayModule implements ModuleV1 {
         "When off, only statement-matched or user-confirmed rows are totalled. Failed and"
             + " cancelled attempts are always excluded."));
     toggles.addView(toggle("lock", "Biometric lock", false,
-        "Uses the device biometric prompt. No biometric data is read by oPay."));
+        "Uses the device biometric prompt. No biometric data is read by UPI-Pe."));
     page.addView(toggles);
 
     section(page, "PROVIDERS");
@@ -1700,9 +1724,9 @@ public final class OpayModule implements ModuleV1 {
         Ui.full(36, activity));
 
     section(page, "ABOUT");
-    page.addView(Ui.label(activity, "oPay is not a payment provider, TPAP or bank. Payments are"
+    page.addView(Ui.label(activity, "UPI-Pe is not a payment provider, TPAP or bank. Payments are"
         + " handed to the UPI app you choose; settlements must be verified in your bank"
-        + " statement. oPay has no network permission use, telemetry, ads or cloud sync."
+        + " statement. UPI-Pe has no network permission use, telemetry, ads or cloud sync."
         + " Notification-based capture is not included because a downloaded DEX module cannot"
         + " register a NotificationListenerService.", 9, Ui.MUTED));
     page.addView(Ui.label(activity, constructVersion(), 8.5f, Ui.MUTED));
@@ -1758,13 +1782,13 @@ public final class OpayModule implements ModuleV1 {
   private void showLock() {
     body.removeAllViews();
     LinearLayout card = Ui.card(activity);
-    card.addView(Ui.label(activity, "oPay is locked", 16, Ui.CYAN));
+    card.addView(Ui.label(activity, "UPI-Pe is locked", 16, Ui.CYAN));
     card.addView(Ui.label(activity, "Your financial ledger stays encrypted in app-private"
         + " storage. Unlock with the device biometric prompt.", 10, Ui.MUTED));
     card.addView(Ui.accent(activity, "UNLOCK", () -> Biometrics.authenticate(activity,
         () -> { locked = false; show("home"); setStatus("Unlocked", Ui.GREEN); },
-        () -> setStatus("oPay stays locked", Ui.RED))), Ui.full(44, activity));
-    card.addView(Ui.label(activity, "Closing oPay locks it again.", 9, Ui.MUTED));
+        () -> setStatus("UPI-Pe stays locked", Ui.RED))), Ui.full(44, activity));
+    card.addView(Ui.label(activity, "Closing UPI-Pe locks it again.", 9, Ui.MUTED));
     body.addView(card);
   }
 
@@ -1927,7 +1951,7 @@ public final class OpayModule implements ModuleV1 {
     passphrase.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
     new AlertDialog.Builder(activity).setTitle("Encrypted backup")
         .setMessage("The backup is AES-256-GCM encrypted. Without this passphrase it cannot be"
-            + " restored. It is never stored by oPay.")
+            + " restored. It is never stored by UPI-Pe.")
         .setView(passphrase)
         .setPositiveButton("CREATE", (dialog, which) -> {
           final String secret = passphrase.getText().toString();
@@ -2148,7 +2172,7 @@ public final class OpayModule implements ModuleV1 {
   private void copy(String text) {
     try {
       ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
-      if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("oPay", text));
+      if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("UPI-Pe", text));
     } catch (RuntimeException error) {
       hostLog("clipboard-failed", error);
     }

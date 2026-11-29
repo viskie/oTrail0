@@ -1,6 +1,6 @@
-# oPay — UPI payments, ledger, imports and reports (module `mod12`)
+# UPI-Pe — UPI payments, ledger, imports and reports (module `mod12`)
 
-oPay is an offline-first personal finance module for oTraiL. It prepares standard
+UPI-Pe is an offline-first personal finance module for oTraiL. It prepares standard
 `upi://pay` payments and hands them to an installed UPI app. It is **not** a payment
 provider, TPAP, bank or gateway: it holds no money, has no NPCI API access, no remote
 server and no telemetry. Every financial record stays in the app-private SQLite
@@ -13,12 +13,12 @@ Requires host **0.4.41 (64)** for the UPI package-visibility queries and the
 
 - **Pay** — validates a UPI ID/amount, saves a pending ledger row first, then opens
   PhonePe, JioFinance, Paytm, Google Pay, BHIM or the generic chooser. The provider
-  owns account selection, amount confirmation and the UPI PIN. oPay never asks for
+  owns account selection, amount confirmation and the UPI PIN. UPI-Pe never asks for
   or stores a PIN/OTP and never automates confirmation.
 - **QR** — live Camera2 scanner, gallery image import and clipboard/manual entry.
   Scanning only fills the payment form; nothing is paid automatically. Personal and
   fixed-amount receiving QRs are generated locally (ZXing core encoder).
-- **GPS snapshot** — each payment started in oPay stores the available fix
+- **GPS snapshot** — each payment started in UPI-Pe stores the available fix
   (latitude, longitude, accuracy, provider, fix time) with the pending transaction,
   shown in transaction details. Disable it in MORE. If location is not allowed the
   payment still proceeds and the row simply has no fix.
@@ -45,7 +45,7 @@ Requires host **0.4.41 (64)** for the UPI package-visibility queries and the
 
 Installed applications are discovered at runtime through package-visibility
 queries, and only apps that advertise a `upi://pay` handler are offered. An app can
-be installed and still refuse external payment initiation; oPay then shows the
+be installed and still refuse external payment initiation; UPI-Pe then shows the
 provider's error and records the attempt as failed/unknown. The generic chooser is
 always available. Package identifiers are verified at runtime, not assumed.
 
@@ -77,7 +77,7 @@ always available. Package identifiers are verified at runtime, not assumed.
 4. Pay ₹1 to a known UPI ID with PhonePe, then repeat with JioFinance and Paytm.
    Verify each app asks for its own PIN, and check the ledger row: provider response,
    execution state and the GPS snapshot.
-5. Force-stop oTraiL while the UPI app is open. Reopen oPay: the pending banner must
+5. Force-stop oTraiL while the UPI app is open. Reopen UPI-Pe: the pending banner must
    appear and the row must not be marked settled.
 6. Export a PhonePe/Jio/Paytm statement, import it, check the preview and mapping,
    commit, then import the same file again: no new rows.

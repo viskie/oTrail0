@@ -62,7 +62,7 @@ public final class OpayStore {
 
   public OpayStore(File directory) {
     if (!directory.exists() && !directory.mkdirs())
-      throw new IllegalStateException("Cannot create the oPay storage directory");
+      throw new IllegalStateException("Cannot create the UPI-Pe storage directory");
     File file = new File(directory, "opay.db");
     db = SQLiteDatabase.openOrCreateDatabase(file, null);
     // PRAGMA statements that return a row (journal_mode echoes the new mode) must run through

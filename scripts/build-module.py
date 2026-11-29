@@ -14,7 +14,7 @@ modules={'god':('GOD','mod1','in.otrail.extensions.mod1.SourceStudio',23,35),
          'phone':('PHONE','mod9','in.otrail.extensions.phone.PhoneModule',63,30),
          'sms':('SMS','mod10','in.otrail.extensions.sms.SmsModule',63,30),
          'browser':('BROWSER','mod11','in.otrail.extensions.browser.BrowserModule',53,30),
-         'opay':('OPAY','mod12','in.otrail.extensions.opay.OpayModule',64,30)}
+         'opay':('UPI-Pe','mod12','in.otrail.extensions.opay.OpayModule',64,30)}
 name,mid,entry,min_app,min_sdk=modules[args.module]
 # Vendored pure-Java libraries (for example the ZXing QR codec) are linked into the
 # module DEX because a downloaded module cannot rely on host-only classes.
@@ -50,7 +50,7 @@ notes={'god':'Three-column landscape controls; existing GOD settings, drafts, so
        'phone':'Car-style large-touch dialer with keypad, contacts, call history and in-module call, contacts and call-log permissions.',
        'sms':'Car-style SMS inbox, conversation threads and compose/reply with in-module read, send and contacts permissions.',
        'browser':'WebView browser with a collapsible top 40% developer panel: console, network timings, JavaScript evaluation and page info.',
-       'opay':'Offline-first UPI payment, QR, ledger, statement import, reconciliation and reporting module. No TPAP registration, gateway or NPCI API; payments are handed to installed UPI apps.'}[args.module]
+       'opay':'Preserves scanned merchant QR fields when handing payments to UPI apps. Provider selection keeps the payment form intact.'}[args.module]
 release=dict(manifest,url='https://raw.githubusercontent.com/viskie/oTrail0/main/modules/releases/'+output.name,sha256=hashlib.sha256(output.read_bytes()).hexdigest(),sizeBytes=output.stat().st_size,notes=notes)
 if args.module=='god':
  previous=next(item for item in catalog['versions'] if item['id']=='mod1');release.update(installSalt=previous['installSalt'],installHash=previous['installHash'])

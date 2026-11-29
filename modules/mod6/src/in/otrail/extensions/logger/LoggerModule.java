@@ -114,8 +114,9 @@ public final class LoggerModule implements ModuleV1 {
     worker.execute(() -> {
       String events = current.logs(2000);
       String crashes = current.crashLog();
-      String text = render(events, crashes, query, errors);
-      String full = render(events, crashes, "", false);
+      String device = deviceSnapshot(currentActivity);
+      String text = device + render(events, crashes, query, errors);
+      String full = device + render(events, crashes, "", false);
       currentActivity.runOnUiThread(() -> {
         if (activity == null) return;
         lastText = text;
@@ -125,6 +126,22 @@ public final class LoggerModule implements ModuleV1 {
             ? "showing newest 180000 characters" : "newest first"));
       });
     });
+  }
+
+  private String deviceSnapshot(Activity owner) {
+    StringBuilder report = new StringBuilder("Device checks at log export/refresh\n");
+    report.append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL)
+        .append(" · Android API ").append(android.os.Build.VERSION.SDK_INT).append('\n');
+    String[] permissions = {android.Manifest.permission.ACCESS_FINE_LOCATION,
+        android.Manifest.permission.ACCESS_BACKGROUND_LOCATION, android.Manifest.permission.BLUETOOTH_CONNECT};
+    for (String permission : permissions) {
+      if (permission.equals(android.Manifest.permission.BLUETOOTH_CONNECT)
+          && android.os.Build.VERSION.SDK_INT < 31) continue;
+      boolean granted = owner.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+      report.append(permission.substring(permission.lastIndexOf('.') + 1))
+          .append(granted ? " granted\n" : " unavailable\n");
+    }
+    return report.append('\n').toString();
   }
 
   private String render(String events, String crashes, String query, boolean errorsOnlyFilter) {

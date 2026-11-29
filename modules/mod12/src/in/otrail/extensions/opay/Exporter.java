@@ -82,7 +82,7 @@ final class Exporter {
     y = 52;
     page = startPage(document, pageNumber);
     Canvas canvas = page.getCanvas();
-    canvas.drawText("oPay \u00b7 " + title, 36, 40, titlePaint);
+    canvas.drawText("UPI-Pe \u00b7 " + title, 36, 40, titlePaint);
     canvas.drawText(subtitle, 36, 56, labelPaint);
     canvas.drawText("Generated " + new SimpleDateFormat("dd MMM yyyy HH:mm", Locale.US)
         .format(new Date()) + " \u00b7 local-only", 36, 68, labelPaint);
@@ -119,7 +119,7 @@ final class Exporter {
         page = startPage(document, pageNumber);
         canvas = page.getCanvas();
         y = 48;
-        canvas.drawText("oPay \u00b7 " + title + " \u00b7 continued", 36, 34, labelPaint);
+        canvas.drawText("UPI-Pe \u00b7 " + title + " \u00b7 continued", 36, 34, labelPaint);
       }
       canvas.drawText(date.format(new Date(row.occurredAt)), 36, y, bodyPaint);
       String counterparty = row.counterparty.isEmpty() ? row.upiAddress : row.counterparty;
@@ -155,7 +155,7 @@ final class Exporter {
     footer.setTextSize(8);
     footer.setColor(Color.GRAY);
     page.getCanvas().drawText("Page " + number, 530, 822, footer);
-    page.getCanvas().drawText("oPay is offline-first; verify settlements in your bank statement.",
+    page.getCanvas().drawText("UPI-Pe is offline-first; verify settlements in your bank statement.",
         36, 822, footer);
     return page;
   }

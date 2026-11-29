@@ -23,7 +23,7 @@ final class Biometrics {
   static void authenticate(Activity activity, Runnable success, Runnable failure) {
     try {
       BiometricPrompt prompt = new BiometricPrompt.Builder(activity)
-          .setTitle("Unlock oPay")
+          .setTitle("Unlock UPI-Pe")
           .setSubtitle("Financial data stays on this phone")
           .setNegativeButton("Cancel", activity.getMainExecutor(),
               (dialog, which) -> failure.run())

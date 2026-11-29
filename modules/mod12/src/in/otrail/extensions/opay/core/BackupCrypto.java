@@ -54,7 +54,7 @@ public final class BackupCrypto {
     byte[] magic = new byte[MAGIC.length];
     in.readFully(magic);
     for (int index = 0; index < MAGIC.length; index++)
-      if (magic[index] != MAGIC[index]) throw new GeneralSecurityException("Not an oPay backup");
+      if (magic[index] != MAGIC[index]) throw new GeneralSecurityException("Not an UPI-Pe backup");
     byte[] salt = read(in, 64);
     byte[] iv = read(in, 32);
     byte[] ciphertext = read(in, 128 * 1024 * 1024);

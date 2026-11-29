@@ -30,6 +30,31 @@ public final class Upi {
     public String reference = "";
     public final Map<String, String> extra = new LinkedHashMap<>();
 
+    private String scannedUri;
+    public boolean scanned() { return scannedUri != null; }
+
+    public Request forAmount(long paise) {
+      if (!scanned() || paise <= 0) throw new IllegalArgumentException("Enter a positive amount");
+      if (hasAmount() && amountPaise != paise)
+        throw new IllegalArgumentException("The QR specifies a fixed amount");
+      if (hasAmount()) return this;
+      if (extra.containsKey("sign"))
+        throw new IllegalArgumentException("Open this signed, open-amount QR in your UPI app to enter the amount");
+      String[] parts = scannedUri.split("&", -1);
+      int query = parts[0].indexOf('?') + 1;
+      for (int i = 0; i < parts.length; i++) {
+        int start = i == 0 ? query : 0;
+        int eq = parts[i].indexOf('=', start);
+        if (eq < 0) continue;
+        String field = decode(parts[i].substring(start, eq));
+        if (field.equalsIgnoreCase("am") || field.equalsIgnoreCase("amount")) {
+          parts[i] = parts[i].substring(0, eq + 1) + Money.rupees(paise);
+          return parse(String.join("&", parts));
+        }
+      }
+      return parse(scannedUri + "&am=" + Money.rupees(paise));
+    }
+
     public boolean hasAmount() { return amountPaise > 0; }
 
     public String describe() {
@@ -40,7 +65,7 @@ public final class Upi {
       return text.toString();
     }
 
-    public String toUri() { return Upi.build(this); }
+    public String toUri() { return scanned() ? scannedUri : Upi.build(this); }
   }
 
   public static boolean validPayee(String address) {
@@ -86,6 +111,7 @@ public final class Upi {
     int end = 0;
     while (end < text.length() && !Character.isWhitespace(text.charAt(end))) end++;
     text = text.substring(0, end);
+    if (text.contains("#")) throw new IllegalArgumentException("Unexpected fragment in UPI code");
     String lower = text.toLowerCase(Locale.US);
     if (!lower.startsWith("upi://")) throw new IllegalArgumentException("Not a UPI payment code");
     String afterScheme = text.substring(6);
@@ -95,6 +121,7 @@ public final class Upi {
     if (!host.equalsIgnoreCase(HOST_PAY))
       throw new IllegalArgumentException("Only upi://pay links can be used for payment");
     Request request = new Request();
+    java.util.Set<String> fields = new java.util.HashSet<>();
     if (queryAt >= 0) {
       for (String pair : afterScheme.substring(queryAt + 1).split("&")) {
         if (pair.isEmpty()) continue;
@@ -102,6 +129,8 @@ public final class Upi {
         String key = decode(equals < 0 ? pair : pair.substring(0, equals));
         String value = decode(equals < 0 ? "" : pair.substring(equals + 1));
         String name = key.toLowerCase(Locale.US);
+        if (!fields.add(name.equals("amount") ? "am" : name))
+          throw new IllegalArgumentException("Repeated field in UPI code");
         if (name.equals("pa")) request.payeeAddress = value.trim();
         else if (name.equals("pn")) request.payeeName = value.trim();
         else if (name.equals("am") || name.equals("amount")) {
@@ -124,6 +153,7 @@ public final class Upi {
     request.currency = Money.INR;
     if (request.amountPaise > 100_000_000_000L)
       throw new IllegalArgumentException("Amount is too large");
+    request.scannedUri = text;
     return request;
   }
 
