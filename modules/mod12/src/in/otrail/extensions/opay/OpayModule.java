@@ -19,7 +19,6 @@ import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
-import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -137,11 +136,6 @@ public final class OpayModule implements ModuleV1 {
       return thread;
     });
     prefs = activity.getSharedPreferences("opay", Context.MODE_PRIVATE);
-    try {
-      activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-    } catch (RuntimeException ignored) {
-      // Screenshot protection is best-effort on unusual window types.
-    }
     root = new FrameLayout(activity);
     root.setBackgroundColor(Ui.BG);
     LinearLayout frame = Ui.column(activity);
@@ -202,11 +196,6 @@ public final class OpayModule implements ModuleV1 {
     if (scanner != null) {
       scanner.stop();
       scanner = null;
-    }
-    try {
-      activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
-    } catch (RuntimeException ignored) {
-      // Window already detached.
     }
     if (worker != null) {
       worker.submit(() -> { if (store != null) store.close(); });
@@ -435,6 +424,11 @@ public final class OpayModule implements ModuleV1 {
     payUpi.setText(draft.payeeAddress);
     payName = Ui.input(activity, "Beneficiary name (optional)");
     payName.setText(draft.payeeName);
+    if (draft.scanned()) {
+      page.addView(Ui.label(activity, draft.payeeName.isEmpty()
+          ? "This QR has no recipient name. Check the name in your UPI app."
+          : "Name from QR · check the recipient in your UPI app", 10, Ui.MUTED));
+    }
     payAmount = Ui.numberInput(activity, "Amount in rupees");
     if (draft.amountPaise > 0) payAmount.setText(Money.rupees(draft.amountPaise));
     payNote = Ui.input(activity, "Note (optional)");

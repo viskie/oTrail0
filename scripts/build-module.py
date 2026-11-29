@@ -50,7 +50,7 @@ notes={'god':'Three-column landscape controls; existing GOD settings, drafts, so
        'phone':'Car-style large-touch dialer with keypad, contacts, call history and in-module call, contacts and call-log permissions.',
        'sms':'Car-style SMS inbox, conversation threads and compose/reply with in-module read, send and contacts permissions.',
        'browser':'WebView browser with a collapsible top 40% developer panel: console, network timings, JavaScript evaluation and page info.',
-       'opay':'Preserves scanned merchant QR fields when handing payments to UPI apps. Provider selection keeps the payment form intact.'}[args.module]
+       'opay':'Screenshots enabled in UPI-Pe. The payment form identifies names supplied by scanned QRs.'}[args.module]
 release=dict(manifest,url='https://raw.githubusercontent.com/viskie/oTrail0/main/modules/releases/'+output.name,sha256=hashlib.sha256(output.read_bytes()).hexdigest(),sizeBytes=output.stat().st_size,notes=notes)
 if args.module=='god':
  previous=next(item for item in catalog['versions'] if item['id']=='mod1');release.update(installSalt=previous['installSalt'],installHash=previous['installHash'])

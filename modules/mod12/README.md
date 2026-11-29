@@ -36,8 +36,7 @@ Requires host **0.4.41 (64)** for the UPI package-visibility queries and the
   calendar year and custom ranges: credits, debits, net, count, average, largest,
   category/provider/account/beneficiary breakdowns, pending/unreconciled, refunds,
   reversals and internal transfers, plus local bar charts. CSV, JSON and PDF export.
-- **Security** — local-only SQLite, parameterized queries, FLAG_SECURE screenshot
-  protection, optional biometric lock, redacted producer logs, and AES-256-GCM
+- **Security** — local-only SQLite, parameterized queries, screenshots enabled, optional biometric lock, redacted producer logs, and AES-256-GCM
   backups with a user passphrase (PBKDF2-HMAC-SHA256, 120k iterations). Statement
   passwords and backup passphrases are never persisted. No `READ_SMS` requirement.
 
