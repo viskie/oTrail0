@@ -35,3 +35,5 @@ Listing, copy, move, delete, rename, PDF and permission failures are reported to
 **LOGGER** module (`mod6`) through the host event log.
 
 **SFTP folders** — Tap **+** after APP DATA and enter the SSH host, port, username, password and starting directory. Compare the first connection fingerprint with the server administrator's fingerprint before trusting it. Saved folders appear as tabs. Tap a directory to browse, or a file to download with Android's document picker. Long-press a folder tab to forget its credentials and host key. This version uses the SSH SFTP subsystem and password authentication.
+
+The search field filters file and folder names in the open folder and its descendants across local and SFTP sources. Results show relative paths; clear the query to return to the open folder. Searches skip directory symlinks and show up to 250 matches.

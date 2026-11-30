@@ -48,7 +48,7 @@ notes={'god':'Three-column landscape controls; existing GOD settings, drafts, so
        'logger':'Host-observed module lifecycle, task and crash log with searchable UI, error filter and text export.',
        'reports':'Interactive daily, weekly, monthly and custom trail reports with distance cards, a tappable activity chart and derived insights from recorded GPS data.',
        'pop3':'Multi-mailbox POP3 client with an offline inbox per account, encrypted transport and automatic sync whenever the module opens.',
-       'files':'Add password-authenticated SFTP folders, pin host keys, browse and download remote files.',
+       'files':'Full-width SFTP file and folder cards. Search filenames and folder names recursively in every source.',
        'phone':'Car-style large-touch dialer with keypad, contacts, call history and in-module call, contacts and call-log permissions.',
        'sms':'Car-style SMS inbox, conversation threads and compose/reply with in-module read, send and contacts permissions.',
        'browser':'WebView browser with a collapsible top 40% developer panel: console, network timings, JavaScript evaluation and page info.',

@@ -46,6 +46,12 @@ public final class FileManagerModule implements ModuleV1 {
   private final Map<String,org.json.JSONObject> remoteProfiles = new java.util.LinkedHashMap<>();
   private RemoteFolders remotes;
   private int listing;
+  private volatile int searchGeneration;
+  private EditText searchField;
+  private boolean resettingSearch;
+  private Runnable scheduledSearch;
+  private final java.util.concurrent.ExecutorService searches = java.util.concurrent.Executors.newSingleThreadExecutor();
+
   private String remoteBase,remotePath,downloadPath;
   private org.json.JSONObject downloadProfile;
   private static final int SFTP_SAVE = 8741;
@@ -127,6 +133,16 @@ public final class FileManagerModule implements ModuleV1 {
     pathScroll.addView(pathText, new HorizontalScrollView.LayoutParams(-2, -2));
     root.addView(pathScroll);
 
+    searchField = field("");
+    searchField.setSingleLine(true);
+    searchField.setHint("Search files and folders, including subfolders");
+    searchField.setContentDescription("Search names in this folder and subfolders");
+    searchField.addTextChangedListener(new android.text.TextWatcher(){
+      public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+      public void onTextChanged(CharSequence s,int start,int before,int count){if(!resettingSearch)searchChanged();}
+      public void afterTextChanged(android.text.Editable s){}
+    });
+    root.addView(searchField,new LinearLayout.LayoutParams(-1,dp(42)));
     actionsRow = new LinearLayout(activity);
     actionsRow.setGravity(Gravity.CENTER_VERTICAL);
     actionsRow.addView(chip("NEW FOLDER", this::newFolder), new LinearLayout.LayoutParams(0, dp(30), 1));
@@ -189,6 +205,7 @@ public final class FileManagerModule implements ModuleV1 {
   }
 
   private void listRemote(org.json.JSONObject profile, String path) {
+    resetSearch();
     final int ticket = ++listing;
     final String id = rootKey;
     actionsRow.setVisibility(View.GONE);
@@ -199,10 +216,10 @@ public final class FileManagerModule implements ModuleV1 {
       try {
         RemoteFolders.connect(profile, channel -> {
           String real = channel.realpath(path);
-          java.util.Vector<com.jcraft.jsch.ChannelSftp.LsEntry> rows = channel.ls(RemoteFolders.literal(real));
-          rows.sort((a,b) -> {
-            int type = Boolean.compare(b.getAttrs().isDir(),a.getAttrs().isDir());
-            return type == 0 ? a.getFilename().compareToIgnoreCase(b.getFilename()) : type;
+          List<FolderSearch.Entry> rows=FolderSearch.remote(channel,real);
+          rows.sort((a,b)->{
+            int type=Boolean.compare(b.directory,a.directory);
+            return type==0?a.name.compareToIgnoreCase(b.name):type;
           });
           main.post(() -> {
             if (activity == null || ticket != listing) return;
@@ -211,20 +228,10 @@ public final class FileManagerModule implements ModuleV1 {
             if (remoteBase == null) remoteBase = real;
             remotePath = real; rebuildRoots();
             pathText.setText(profile.optString("user")+"@"+profile.optString("host")+" · "+real);
-            int count = 0;
-            for (com.jcraft.jsch.ChannelSftp.LsEntry entry : rows) {
-              String name = entry.getFilename();
-              if (name.equals(".") || name.equals("..") || name.contains("/")) continue;
-              boolean dir = entry.getAttrs().isDir();
-              String child = (real.endsWith("/")?real:real+"/")+name;
-              Button row = chip((dir?"▸ ":"")+name, () -> {
-                if(dir) listRemote(profile,child);
-                else chooseDownload(profile,child,name);
-              });
-              row.setAllCaps(false); row.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-              entriesList.addView(row); count++;
-            }
-            setStatus(count+" entries · Tap a file to save a copy",MUTED);
+            searchField.setEnabled(true);
+            for(FolderSearch.Entry entry:rows)entriesList.addView(remoteRow(profile,entry,""));
+            if(rows.isEmpty())entriesList.addView(note("This folder is empty."));
+            setStatus(rows.size()+" entries · Tap a file to save a copy",MUTED);
           });
         });
       } catch(RemoteFolders.UnknownKey first) {
@@ -342,6 +349,7 @@ public final class FileManagerModule implements ModuleV1 {
   }
 
   private void open(File directory) {
+    resetSearch();
     final int ticket = ++listing;
     actionsRow.setVisibility(View.VISIBLE);
     if (directory == null) return;
@@ -382,6 +390,7 @@ public final class FileManagerModule implements ModuleV1 {
           renderList(new ArrayList<>(), directory);
           return;
         }
+        searchField.setEnabled(true);
         entries = listed;
         current = directory;
         lastPaths.put(rootKey, directory);
@@ -416,8 +425,81 @@ public final class FileManagerModule implements ModuleV1 {
             + clipSource.getName() : ""), MUTED);
   }
 
+  private View remoteRow(org.json.JSONObject profile,FolderSearch.Entry entry,String relative) {
+    String metadata=(entry.directory?"Folder":FileOps.size(entry.bytes))+" · "+FileOps.date(entry.modified);
+    if(!relative.isEmpty())metadata=relative+" · "+metadata;
+    return entryRow(entry.name,entry.directory,metadata,()->{
+      if(entry.directory)listRemote(profile,entry.path);
+      else chooseDownload(profile,entry.path,entry.name);
+    },null);
+  }
+
+  private void resetSearch(){
+    searchGeneration++;
+    if(scheduledSearch!=null)main.removeCallbacks(scheduledSearch);
+    resettingSearch=true;
+    searchField.setText("");
+    searchField.setEnabled(false);
+    resettingSearch=false;
+  }
+
+  private void searchChanged(){
+    final int generation=++searchGeneration;
+    if(scheduledSearch!=null)main.removeCallbacks(scheduledSearch);
+    String query=searchField.getText().toString().trim();
+    org.json.JSONObject profile=remoteProfiles.get(rootKey);
+    String base=profile==null?(current==null?null:current.getAbsolutePath()):remotePath;
+    if(base==null)return;
+    if(query.isEmpty()){
+      if(profile!=null)listRemote(profile,base);else renderList(entries,current);
+      return;
+    }
+    entriesList.removeAllViews();
+    setStatus("Searching subfolders…",CYAN);
+    scheduledSearch=()->searches.execute(()->{
+      if(generation!=searchGeneration)return;
+      FolderSearch results=new FolderSearch();
+      try{
+        if(profile==null)results.run(base,query,FolderSearch::local,()->generation!=searchGeneration);
+        else RemoteFolders.connect(profile,channel->results.run(base,query,
+            path->FolderSearch.remote(channel,path),()->generation!=searchGeneration));
+        main.post(()->{
+          if(activity==null||generation!=searchGeneration)return;
+          entriesList.removeAllViews();
+          for(FolderSearch.Entry entry:results.matches){
+            String relative=entry.path.substring(base.endsWith("/")?base.length():base.length()+1);
+            if(profile!=null)entriesList.addView(remoteRow(profile,entry,relative));
+            else{
+              File file=new File(entry.path);
+              entriesList.addView(entryRow(entry.name,entry.directory,relative,
+                  ()->{if(entry.directory)open(file);else openFile(file);},()->actions(file)));
+            }
+          }
+          if(results.matches.isEmpty())entriesList.addView(note("No matching files or folders."));
+          setStatus((results.limited?"First 250 matches · refine search":results.matches.size()+" matches")
+              +(results.skipped==0?"":" · "+results.skipped+" unreadable folders"),MUTED);
+        });
+      }catch(Exception error){main.post(()->{
+        if(activity!=null&&generation==searchGeneration)setStatus("Search failed: "+error.getMessage(),RED);
+      });}
+    });
+    main.postDelayed(scheduledSearch,250);
+  }
+
   private View fileRow(File file) {
     boolean directory = file.isDirectory();
+    String detail;
+    if (directory) {
+      long count = FileOps.countChildren(file);
+      detail = count + " item" + (count == 1 ? "" : "s") + " · " + FileOps.date(file.lastModified());
+    } else {
+      detail = (isPdf(file) ? "pdf · " : FileOps.isText(file) ? "text · " : "")
+          + FileOps.size(file.length()) + " · " + FileOps.date(file.lastModified());
+    }
+    return entryRow(file.getName(),directory,detail,()->{if(directory)open(file);else openFile(file);},()->actions(file));
+  }
+
+  private View entryRow(String title,boolean directory,String detail,Runnable openAction,Runnable menu) {
     LinearLayout row = new LinearLayout(activity);
     row.setOrientation(LinearLayout.VERTICAL);
     row.setPadding(dp(8), dp(6), dp(8), dp(6));
@@ -433,31 +515,19 @@ public final class FileManagerModule implements ModuleV1 {
     badge.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
     badge.setPadding(0, 0, dp(6), 0);
     top.addView(badge);
-    TextView name = label(file.getName(), 12, directory ? CYAN : TEXT);
+    TextView name = label(title, 12, directory ? CYAN : TEXT);
     name.setSingleLine(true);
     name.setEllipsize(TextUtils.TruncateAt.END);
     if (directory) name.setTypeface(Typeface.DEFAULT_BOLD);
     top.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
     TextView more = label("⋯", 15, MUTED);
     more.setPadding(dp(8), 0, dp(2), 0);
-    top.addView(more);
+    if(menu!=null)top.addView(more);
     row.addView(top);
 
-    String detail;
-    if (directory) {
-      long count = FileOps.countChildren(file);
-      detail = count + " item" + (count == 1 ? "" : "s") + " · " + FileOps.date(file.lastModified());
-    } else {
-      detail = (isPdf(file) ? "pdf · " : FileOps.isText(file) ? "text · " : "")
-          + FileOps.size(file.length()) + " · " + FileOps.date(file.lastModified());
-    }
-    row.addView(label(detail, 9, MUTED));
-
-    row.setOnClickListener(v -> {
-      if (directory) open(file);
-      else openFile(file);
-    });
-    more.setOnClickListener(v -> actions(file));
+    row.addView(label(detail,9,MUTED));
+    row.setOnClickListener(v->openAction.run());
+    more.setOnClickListener(v->{if(menu!=null)menu.run();});
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
     p.setMargins(0, dp(2), 0, dp(2));
     row.setLayoutParams(p);
@@ -938,6 +1008,9 @@ public final class FileManagerModule implements ModuleV1 {
   @Override public void pause() {}
 
   @Override public void close() {
+    searchGeneration++;
+    if(scheduledSearch!=null)main.removeCallbacks(scheduledSearch);
+    searches.shutdownNow();
     remoteWorker.shutdownNow();
     closePdfRenderer();
     activity = null;
