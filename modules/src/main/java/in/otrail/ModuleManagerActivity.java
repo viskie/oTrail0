@@ -11,6 +11,7 @@ import java.util.concurrent.*;
 /** All module management UI belongs to oTraiL, in its separate modules process. */
 public final class ModuleManagerActivity extends Activity {
   private final ExecutorService worker=Executors.newSingleThreadExecutor();
+  private final List<SignedModuleCatalog.Release> workspaceOptions=new ArrayList<>();
   private ModuleStore store;private LinearLayout cards;private TextView status;private ProgressBar progress;
   private final Set<String> expanded=new LinkedHashSet<>();
   @Override public void onCreate(Bundle state){super.onCreate(state);store=new ModuleStore(this);ModuleLog.event("manager","open","");
@@ -18,6 +19,7 @@ public final class ModuleManagerActivity extends Activity {
     root.addView(button("← Back to settings",this::finish));root.addView(label("Extension modules",20));
     root.addView(label("Repository: viskie/oTrail0 · Signed catalog · API 1",12));
     root.addView(button("Refresh versions from GitHub",()->refresh(true)));
+    root.addView(button("Open module workspace",this::pickWorkspace));
     status=label("Loading installed modules…",12);root.addView(status);progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);root.addView(progress);
     ScrollView scroll=new ScrollView(this);cards=new LinearLayout(this);cards.setOrientation(LinearLayout.VERTICAL);scroll.addView(cards);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
     setContentView(root);addFloatingBack();refresh(false);
@@ -31,6 +33,7 @@ public final class ModuleManagerActivity extends Activity {
     List<SignedModuleCatalog.Release> versions=store.catalog(online);
     ui(()->{
       cards.removeAllViews();
+      workspaceOptions.clear();
       status.setText(versions.isEmpty()?"No cached catalog. Refresh from GitHub.":"Catalog verified · "+versions.size()+" version(s) · downloads use Wi-Fi or cellular");
       // Group all versions by module id so each module is a single collapsed card.
       Map<String,List<SignedModuleCatalog.Release>> grouped=new LinkedHashMap<>();
@@ -46,6 +49,7 @@ public final class ModuleManagerActivity extends Activity {
           boolean newer=activeId.isEmpty()||compareVersions(r.version(),activeId)>0;
           if(!activeId.equals(r.version())&&newer&&(newestNew==null||compareVersions(r.version(),newestNew.version())>0))newestNew=r;
         }
+        if(activeVersion!=null)workspaceOptions.add(activeVersion);
         final SignedModuleCatalog.Release newVersion=newestNew;
         LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);AppStyle.decoratePanel(card,activeVersion!=null?UiConfig.LIME:UiConfig.CYAN);
         LinearLayout header=new LinearLayout(this);header.setOrientation(LinearLayout.HORIZONTAL);header.setGravity(Gravity.CENTER_VERTICAL);
@@ -88,6 +92,28 @@ public final class ModuleManagerActivity extends Activity {
       }
     });
   }catch(Exception e){error(e);}});}
+
+  private void pickWorkspace(){
+    List<SignedModuleCatalog.Release> options=new ArrayList<>(workspaceOptions);
+    if(options.size()<2){Toast.makeText(this,"Activate at least two modules first",Toast.LENGTH_LONG).show();return;}
+    String[] labels=new String[options.size()];
+    for(int i=0;i<labels.length;i++)labels[i]=options.get(i).name();
+    List<Integer> chosen=new ArrayList<>();
+    AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Open 2 or 3 modules")
+        .setMultiChoiceItems(labels,null,(d,index,checked)->{
+          if(!checked){chosen.remove(Integer.valueOf(index));return;}
+          if(chosen.size()<3)chosen.add(index);
+          else ((AlertDialog)d).getListView().setItemChecked(index,false);
+        }).setNegativeButton("Cancel",null).setPositiveButton("Open",null).create();
+    dialog.setOnShowListener(e->dialog.getButton(-1).setOnClickListener(v->{
+      if(chosen.size()<2){Toast.makeText(this,"Select at least two modules",Toast.LENGTH_SHORT).show();return;}
+      String[] ids=new String[chosen.size()],names=new String[chosen.size()];
+      for(int i=0;i<ids.length;i++){SignedModuleCatalog.Release r=options.get(chosen.get(i));ids[i]=r.id();names[i]=r.name();}
+      dialog.dismiss();
+      startActivity(new Intent(this,ModuleWorkspaceActivity.class).putExtra("ids",ids).putExtra("names",names));
+    }));
+    dialog.show();
+  }
 
   private void setExpanded(String id,LinearLayout body,Button toggle){
     boolean show=body.getVisibility()!=View.VISIBLE;

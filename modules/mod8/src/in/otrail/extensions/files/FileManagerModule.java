@@ -42,6 +42,13 @@ public final class FileManagerModule implements ModuleV1 {
       TEXT = 0xfff8fafc, MUTED = 0xff8494a3, CYAN = 0xff00d4ff, PURPLE = 0xff9b59ff,
       GREEN = 0xff55ff55, RED = 0xffff3838, BORDER = 0xff2a3555;
 
+  private final java.util.concurrent.ExecutorService remoteWorker = java.util.concurrent.Executors.newSingleThreadExecutor();
+  private final Map<String,org.json.JSONObject> remoteProfiles = new java.util.LinkedHashMap<>();
+  private RemoteFolders remotes;
+  private int listing;
+  private String remoteBase,remotePath,downloadPath;
+  private org.json.JSONObject downloadProfile;
+  private static final int SFTP_SAVE = 8741;
   private Activity activity;
   private Host host;
   private FrameLayout container;
@@ -69,6 +76,11 @@ public final class FileManagerModule implements ModuleV1 {
   @Override public View create(Activity activity, Host host) throws Exception {
     this.activity = activity;
     this.host = host;
+    remotes = new RemoteFolders(activity);
+    for(String id:remotes.prefs.getAll().keySet()) {
+      try {remoteProfiles.put(id,remotes.read(id));}
+      catch(Exception e){logError("remote-profile-unreadable",e);}
+    }
     container = new FrameLayout(activity);
     container.setBackgroundColor(BG);
     listScreen = buildListScreen();
@@ -140,11 +152,151 @@ public final class FileManagerModule implements ModuleV1 {
     return root;
   }
 
+  private void configureRemote() {
+    LinearLayout form = new LinearLayout(activity);
+    form.setOrientation(LinearLayout.VERTICAL);
+    form.setPadding(dp(14), 0, dp(14), 0);
+    EditText server = field(""), port = field("22"), user = field(""), password = field(""), folder = field(".");
+    server.setHint("SSH host"); user.setHint("Username"); password.setHint("Password");
+    folder.setHint("Starting folder"); port.setHint("Port"); port.setInputType(InputType.TYPE_CLASS_NUMBER);
+    password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+    for (EditText item : new EditText[]{server,port,user,password,folder}) { item.setSingleLine(true); form.addView(item); }
+    ScrollView scroller = new ScrollView(activity); scroller.addView(form);
+    AlertDialog dialog = new AlertDialog.Builder(activity).setTitle("Add SFTP folder").setView(scroller)
+        .setNegativeButton("Cancel",null).setPositiveButton("Connect",null).create();
+    dialog.setOnShowListener(event -> dialog.getButton(-1).setOnClickListener(v -> {
+      try {
+        int number = Integer.parseInt(port.getText().toString());
+        String address = server.getText().toString().trim(), account = user.getText().toString().trim();
+        if (number < 1 || number > 65535 || address.isEmpty() || account.isEmpty())
+          throw new IllegalArgumentException("Enter a host, port (1–65535), and username");
+        String path = folder.getText().toString().trim();
+        org.json.JSONObject profile = new org.json.JSONObject().put("host",address).put("port",number)
+            .put("user",account).put("password",password.getText().toString()).put("folder",path.isEmpty()?".":path);
+        String id = "sftp-" + java.util.UUID.randomUUID();
+        dialog.dismiss();
+        selectRemote(id,profile);
+      } catch(Exception e) { server.setError(e.getMessage()); }
+    }));
+    dialog.show();
+  }
+
+  private void selectRemote(String id, org.json.JSONObject profile) {
+    rootKey = id; current = null;
+    remoteBase = null;
+    rebuildRoots();
+    listRemote(profile,profile.optString("folder"));
+  }
+
+  private void listRemote(org.json.JSONObject profile, String path) {
+    final int ticket = ++listing;
+    final String id = rootKey;
+    actionsRow.setVisibility(View.GONE);
+    entriesList.removeAllViews();
+    pathText.setText(profile.optString("user")+"@"+profile.optString("host")+" · "+path);
+    setStatus("Connecting…", MUTED);
+    remoteWorker.execute(() -> {
+      try {
+        RemoteFolders.connect(profile, channel -> {
+          String real = channel.realpath(path);
+          java.util.Vector<com.jcraft.jsch.ChannelSftp.LsEntry> rows = channel.ls(RemoteFolders.literal(real));
+          rows.sort((a,b) -> {
+            int type = Boolean.compare(b.getAttrs().isDir(),a.getAttrs().isDir());
+            return type == 0 ? a.getFilename().compareToIgnoreCase(b.getFilename()) : type;
+          });
+          main.post(() -> {
+            if (activity == null || ticket != listing) return;
+            try { if (!remoteProfiles.containsKey(id)) { remotes.save(id,profile); remoteProfiles.put(id,profile); } }
+            catch(Exception e) { setStatus("Could not save folder: "+e.getMessage(),RED); return; }
+            if (remoteBase == null) remoteBase = real;
+            remotePath = real; rebuildRoots();
+            pathText.setText(profile.optString("user")+"@"+profile.optString("host")+" · "+real);
+            int count = 0;
+            for (com.jcraft.jsch.ChannelSftp.LsEntry entry : rows) {
+              String name = entry.getFilename();
+              if (name.equals(".") || name.equals("..") || name.contains("/")) continue;
+              boolean dir = entry.getAttrs().isDir();
+              String child = (real.endsWith("/")?real:real+"/")+name;
+              Button row = chip((dir?"▸ ":"")+name, () -> {
+                if(dir) listRemote(profile,child);
+                else chooseDownload(profile,child,name);
+              });
+              row.setAllCaps(false); row.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+              entriesList.addView(row); count++;
+            }
+            setStatus(count+" entries · Tap a file to save a copy",MUTED);
+          });
+        });
+      } catch(RemoteFolders.UnknownKey first) {
+        main.post(() -> {
+          if (activity == null || ticket != listing) return;
+          new AlertDialog.Builder(activity).setTitle("Trust SSH host key?")
+              .setMessage(profile.optString("host")+" · "+profile.optInt("port")+"\n"+first.fingerprint)
+              .setNegativeButton("Cancel",(d,w)->setStatus("Connection cancelled",MUTED))
+              .setPositiveButton("Trust and connect",(d,w)->{
+                try {profile.put("pin",first.key);listRemote(profile,path);}
+                catch(Exception e){setStatus(e.getMessage(),RED);}
+              }).show();
+        });
+      } catch(Exception e) {
+        main.post(() -> { if(activity!=null && ticket==listing) {
+          setStatus("SFTP: "+e.getMessage(),RED);
+          entriesList.addView(chip("Retry",()->listRemote(profile,path)));
+        }});
+      }
+    });
+  }
+
+  private void chooseDownload(org.json.JSONObject profile,String path,String name) {
+    downloadProfile=profile; downloadPath=path;
+    activity.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+        .addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream")
+        .putExtra(Intent.EXTRA_TITLE,name),SFTP_SAVE);
+  }
+
+  @Override public void activityResult(int request,int result,Intent data) {
+    if(request!=SFTP_SAVE) return;
+    org.json.JSONObject profile=downloadProfile;
+    String path=downloadPath;
+    downloadProfile=null; downloadPath=null;
+    if(result!=Activity.RESULT_OK || data==null || data.getData()==null || profile==null)return;
+    android.content.ContentResolver resolver=activity.getContentResolver();
+    Uri target=data.getData();
+    setStatus("Downloading…",MUTED);
+    remoteWorker.execute(()->{
+      try {
+        RemoteFolders.connect(profile,channel->{
+          try(java.io.OutputStream out=resolver.openOutputStream(target,"wt")){
+            if(out==null)throw new java.io.IOException("Cannot open destination");
+            channel.get(RemoteFolders.literal(path),out);
+          }
+        });
+        main.post(()->{if(activity!=null)setStatus("Download complete",GREEN);});
+      }catch(Exception e){main.post(()->{if(activity!=null)setStatus("Download incomplete: "+e.getMessage(),RED);});}
+    });
+  }
+
   private void rebuildRoots() {
     rootChips.removeAllViews();
     rootChips.addView(rootChip("DEBIAN", "debian"));
     rootChips.addView(rootChip("PHONE", "phone"));
     rootChips.addView(rootChip("APP DATA", "app"));
+    rootChips.addView(chip("+",this::configureRemote));
+    for(Map.Entry<String,org.json.JSONObject> item:remoteProfiles.entrySet()){
+      org.json.JSONObject profile=item.getValue();
+      String title=profile.optString("user")+"@"+profile.optString("host")+":"+profile.optString("folder");
+      View source=rootChip(title,item.getKey());
+      source.setOnClickListener(v->selectRemote(item.getKey(),profile));
+      source.setOnLongClickListener(v->{
+        new AlertDialog.Builder(activity).setTitle("Forget SFTP folder?").setMessage(title)
+            .setNegativeButton("Cancel",null).setPositiveButton("Forget",(d,w)->{
+              remotes.prefs.edit().remove(item.getKey()).apply(); remoteProfiles.remove(item.getKey());
+              if(rootKey.equals(item.getKey())) {rootKey="app"; open(root(rootKey));}
+              rebuildRoots();
+            }).show();return true;
+      });
+      rootChips.addView(source);
+    }
   }
 
   private View rootChip(String text, String key) {
@@ -174,6 +326,13 @@ public final class FileManagerModule implements ModuleV1 {
   }
 
   private void goUp() {
+    if(rootKey.startsWith("sftp-")){
+      if(remoteBase!=null && remotePath!=null && !remotePath.equals(remoteBase)){
+        int slash=remotePath.lastIndexOf('/');
+        listRemote(remoteProfiles.get(rootKey),slash<=0?"/":remotePath.substring(0,slash));
+      }
+      return;
+    }
     File parent = current == null ? null : current.getParentFile();
     if (parent == null) {
       setStatus("Already at the top of this volume.", MUTED);
@@ -183,6 +342,8 @@ public final class FileManagerModule implements ModuleV1 {
   }
 
   private void open(File directory) {
+    final int ticket = ++listing;
+    actionsRow.setVisibility(View.VISIBLE);
     if (directory == null) return;
     if (!directory.exists()) {
       current = directory;
@@ -212,7 +373,7 @@ public final class FileManagerModule implements ModuleV1 {
       final String problem = failure;
       main.post(() -> {
         loading = false;
-        if (activity == null) return;
+        if (activity == null || ticket != listing) return;
         if (problem != null) {
           current = directory;
           lastPaths.put(rootKey, directory);
@@ -777,6 +938,7 @@ public final class FileManagerModule implements ModuleV1 {
   @Override public void pause() {}
 
   @Override public void close() {
+    remoteWorker.shutdownNow();
     closePdfRenderer();
     activity = null;
     host = null;

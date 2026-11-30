@@ -34,6 +34,8 @@ output=releases/f'{name}-{args.version}.oTrail0'
 if output.exists():raise SystemExit('Published module versions are immutable; use a new version')
 with zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as z:
  z.write(build/'classes.dex','classes.dex');z.writestr('module.json',json.dumps(manifest));z.write(root/f'modules/{mid}/README.md','README.md')
+ if args.module=='files':
+  for license_file in (root/'modules/mod8/libs').glob('LICENSE*.txt'):z.write(license_file,'LICENSES/'+license_file.name)
  if args.module=='god':
   with zipfile.ZipFile(releases/'GOD-1.0.0.oTrail0') as old:z.writestr('studio.json',old.read('studio.json'))
 envelope=json.loads((releases/'catalog.json').read_text());payload=base64.b64decode(envelope['payload']);key=pathlib.Path.home()/'.local/share/otrail/module-signing.pem'
@@ -46,7 +48,7 @@ notes={'god':'Three-column landscape controls; existing GOD settings, drafts, so
        'logger':'Host-observed module lifecycle, task and crash log with searchable UI, error filter and text export.',
        'reports':'Interactive daily, weekly, monthly and custom trail reports with distance cards, a tappable activity chart and derived insights from recorded GPS data.',
        'pop3':'Multi-mailbox POP3 client with an offline inbox per account, encrypted transport and automatic sync whenever the module opens.',
-       'files':'File manager for the installed Debian root filesystem and phone storage with copy, move, rename, delete, text preview and an offline PDF viewer.',
+       'files':'Add password-authenticated SFTP folders, pin host keys, browse and download remote files.',
        'phone':'Car-style large-touch dialer with keypad, contacts, call history and in-module call, contacts and call-log permissions.',
        'sms':'Car-style SMS inbox, conversation threads and compose/reply with in-module read, send and contacts permissions.',
        'browser':'WebView browser with a collapsible top 40% developer panel: console, network timings, JavaScript evaluation and page info.',

@@ -26,13 +26,13 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
       }
       View view=module.create(this,this);setContentView(view);
       log("create.complete", "");
-      addFloatingBack();
+      if(getParent()==null)addFloatingBack();
     }catch(Exception|LinkageError e){failed(e);}
   }
   private void failed(Throwable e){
     log("failure", e.getClass().getSimpleName() + ": " + e.getMessage());
     CrashReports.save(this,"Downloaded module",e);Toast.makeText(this,"Module stopped: "+e.getMessage(),Toast.LENGTH_LONG).show();
-    if(release!=null){try{store.rollback(release.id());}catch(Exception ignored){store.deactivate(release.id());}}finish();
+    if(release!=null && getParent()==null){try{store.rollback(release.id());}catch(Exception ignored){store.deactivate(release.id());}}finish();
   }
   private void photoAccess(){if(release==null||!release.id().equals("mod2"))throw new SecurityException("CAM photo capability required");}
   @Override public String photoContext(long time)throws Exception{photoAccess();try(TrailDb db=new TrailDb(this)){return PhotoIndex.context(db,time).toString();}}
@@ -94,7 +94,8 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
   @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);log("activity.result","request "+request+" result "+result);if(module!=null)try{module.activityResult(request,result,data);}catch(RuntimeException e){failed(e);}}
   @Override protected void onResume(){super.onResume();log("resume","");if(module!=null)try{module.resume();}catch(RuntimeException e){failed(e);}}
   @Override protected void onPause(){log("pause","");if(module!=null)try{module.pause();}catch(RuntimeException e){CrashReports.save(this,"Module pause",e);}super.onPause();}
-  @Override public void onBackPressed(){if(module!=null&&module.backPressed())return;super.onBackPressed();}
+  boolean consumeModuleBack(){return module!=null&&module.backPressed();}
+  @Override public void onBackPressed(){if(consumeModuleBack())return;super.onBackPressed();}
   @Override protected void onDestroy(){
     log("close","");
     if(module!=null){

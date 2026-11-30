@@ -1,0 +1,131 @@
+package in.otrail;
+
+import android.app.Activity;
+import android.app.ActivityGroup;
+import android.content.Intent;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.*;
+import android.widget.*;
+import java.util.ArrayList;
+
+/** Embeds a separate existing ModuleActivity per pane, preserving each module's Host identity. */
+@SuppressWarnings("deprecation")
+public final class ModuleWorkspaceActivity extends ActivityGroup {
+  private final ArrayList<LinearLayout> panes = new ArrayList<>();
+  private final ArrayList<View> handles = new ArrayList<>();
+  private final ArrayList<TextView> headings = new ArrayList<>();
+  private LinearLayout strip;
+  private String[] ids;
+  private float[] weights;
+  private int focused;
+  public ModuleWorkspaceActivity() { super(false); } // All visible children receive resume/pause.
+
+  @Override public void onCreate(Bundle state) {
+    super.onCreate(state);
+    ids = getIntent().getStringArrayExtra("ids");
+    String[] names = getIntent().getStringArrayExtra("names");
+    if (ids == null || ids.length < 2 || ids.length > 3 || names == null || names.length != ids.length) {
+      finish(); return;
+    }
+    weights = state == null ? null : state.getFloatArray("shares");
+    if (weights == null || weights.length != ids.length) {
+      weights = new float[ids.length]; java.util.Arrays.fill(weights, 1f);
+    }
+    focused = state == null ? 0 : state.getInt("focused", 0);
+    strip = new LinearLayout(this);
+    setContentView(strip);
+    for (int i = 0; i < ids.length; i++) {
+      LinearLayout pane = new LinearLayout(this);
+      pane.setOrientation(LinearLayout.VERTICAL);
+      TextView heading = new TextView(this);
+      heading.setSingleLine(); heading.setText(names[i]); heading.setPadding(dp(8),0,0,0);
+      heading.setGravity(Gravity.CENTER_VERTICAL);
+      final int index = i;
+      heading.setOnClickListener(v -> focus(index));
+      pane.addView(heading, new LinearLayout.LayoutParams(-1,dp(28)));
+      panes.add(pane); headings.add(heading); strip.addView(pane);
+      Intent child = new Intent(this,ModuleActivity.class).putExtra("id",ids[i]);
+      Window window = getLocalActivityManager().startActivity(ids[i],child);
+      if (window != null && !isFinishing())
+        pane.addView(window.getDecorView(),new LinearLayout.LayoutParams(-1,0,1));
+      if (i+1 < ids.length) {
+        View handle = new View(this);
+        handle.setBackgroundColor(0xff287b84);
+        handle.setContentDescription("Resize " + names[i] + " and " + names[i+1]);
+        handle.setOnTouchListener(new Divider(i));
+        handles.add(handle); strip.addView(handle);
+      }
+    }
+    layoutPanes(); focus(focused);
+  }
+
+  private boolean horizontal() {
+    return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+  }
+  private int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
+  private void layoutPanes() {
+    boolean h = horizontal();
+    strip.setOrientation(h ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+    for (int i=0;i<panes.size();i++)
+      panes.get(i).setLayoutParams(new LinearLayout.LayoutParams(h?0:-1,h?-1:0,weights[i]));
+    for (View handle:handles)
+      handle.setLayoutParams(new LinearLayout.LayoutParams(h?dp(12):-1,h?-1:dp(12)));
+  }
+  private void focus(int index) {
+    focused=index;
+    for(int i=0;i<headings.size();i++){
+      headings.get(i).setTextColor(i==index?0xff71fff2:Color.WHITE);
+      headings.get(i).setBackgroundColor(i==index?0xff143238:0xff171c24);
+    }
+  }
+  @Override public boolean dispatchTouchEvent(MotionEvent e) {
+    if(e.getActionMasked()==MotionEvent.ACTION_DOWN){
+      android.graphics.Rect bounds = new android.graphics.Rect();
+      for(int i=0;i<panes.size();i++) {
+        if(panes.get(i).getGlobalVisibleRect(bounds) && bounds.contains((int)e.getRawX(),(int)e.getRawY())) {
+          focus(i); break;
+        }
+      }
+    }
+    return super.dispatchTouchEvent(e);
+  }
+  private final class Divider implements View.OnTouchListener {
+    final int index; float start, left, right;
+    Divider(int index){this.index=index;}
+    @Override public boolean onTouch(View view,MotionEvent e) {
+      float pos=horizontal()?e.getRawX():e.getRawY();
+      switch(e.getActionMasked()){
+        case MotionEvent.ACTION_DOWN:
+          for(int i=0;i<panes.size();i++)
+            weights[i]=Math.max(1,horizontal()?panes.get(i).getWidth():panes.get(i).getHeight());
+          start=pos;left=weights[index];right=weights[index+1];
+          view.getParent().requestDisallowInterceptTouchEvent(true);
+          return true;
+        case MotionEvent.ACTION_MOVE:
+          PaneSizes.drag(weights,index,left,right,pos-start,dp(72)); layoutPanes(); return true;
+        case MotionEvent.ACTION_UP:
+        case MotionEvent.ACTION_CANCEL:
+          view.getParent().requestDisallowInterceptTouchEvent(false); return true;
+        default: return false;
+      }
+    }
+  }
+  @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);layoutPanes();}
+  @Override public void onBackPressed(){
+    Activity child=getLocalActivityManager().getActivity(ids[focused]);
+    if(child instanceof ModuleActivity && ((ModuleActivity)child).consumeModuleBack())return;
+    finish();
+  }
+  @Override protected void onSaveInstanceState(Bundle state){
+    super.onSaveInstanceState(state);state.putFloatArray("shares",weights);state.putInt("focused",focused);
+  }
+  @Override public void onWindowFocusChanged(boolean focus){
+    super.onWindowFocusChanged(focus);
+    if(focus && getWindow().getInsetsController()!=null){
+      getWindow().getInsetsController().setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+      getWindow().getInsetsController().hide(WindowInsets.Type.systemBars());
+    }
+  }
+}

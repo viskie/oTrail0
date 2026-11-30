@@ -1,5 +1,9 @@
 # Installable builds
 
+## 0.4.42 — 2026-11-30
+
+Open two or three active modules in a fullscreen workspace. Drag dividers to resize panes. FILES 1.1.0 adds SFTP folder tabs and downloads. In Extension modules, select Open module workspace and choose the modules in display order.
+
 ## 0.4.41 — 2026-11-28
 
 `oTraiL-0.4.41-debug.apk` — versionCode 64. The host manifest adds package-visibility

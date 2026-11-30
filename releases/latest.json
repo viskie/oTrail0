@@ -1,8 +1,8 @@
 {
-  "versionCode": 64,
-  "versionName": "0.4.41",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.4.41-debug.apk",
-  "sha256": "fe4228b0112c3d3cd6ea0825897654bac589035fe541904917189cd283a080fd",
-  "sizeBytes": 41434218,
-  "notes": "Host adds UPI package-visibility queries and USE_BIOMETRIC for the new OPAY module. OPAY 1.0.0: offline-first UPI hand-off with QR scanning/generation, GPS snapshot per payment, SQLite ledger, CSV/XLSX/PDF/JSON/SMS statement import, reconciliation and financial reports. PHONE 1.0.1 and SMS 1.0.1 forward their remaining view failures to LOGGER."
+  "versionCode": 65,
+  "versionName": "0.4.42",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.4.42-debug.apk",
+  "sha256": "147fe305b3a0e172baea0f1f35f0b503c117655c18489b611b10dabd5ff901aa",
+  "sizeBytes": 42219459,
+  "notes": "Open two or three active modules in a fullscreen workspace. Drag dividers to resize panes. FILES 1.1.0 adds SFTP folder tabs and downloads."
 }
