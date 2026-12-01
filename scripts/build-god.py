@@ -277,12 +277,12 @@ def package(debian_only=False):
     debian_manifest = dict(
         id='mod3',
         name='Debian Shell',
-        version='2.1.6',
+        version='2.1.7',
         api=1,
         minApp=61,
         minSdk=35,
         entry='in.otrail.extensions.mod1.DebianShell')
-    debian_package = RELEASES / 'DEBIAN-2.1.6.oTrail0'
+    debian_package = RELEASES / 'DEBIAN-2.1.7.oTrail0'
     with zipfile.ZipFile(debian_package, 'w', zipfile.ZIP_DEFLATED) as out:
         out.write(code / 'classes.dex', 'classes.dex')
         out.writestr('module.json', json.dumps(debian_manifest))
@@ -315,7 +315,7 @@ def package(debian_only=False):
         sha256=sha(debian_package),
         sizeBytes=debian_package.stat().st_size,
         **verifier,
-        notes='TEXT now opens compact full-spectrum pickers for the background, primary and secondary text and the whole ANSI palette, with per-slot hex previews and a reset. Command history is shared by every tab and persists across restarts, HALT and REPAIR. Optional haptic feedback on the shell keypad, and the keypad rows are 11% taller while the terminal refits the space above them. Tapping the terminal no longer opens the Android keyboard, and Ctrl+Enter submits a prompt instead of inserting a newline inside TUI input boxes. Requires GOD 4.2.0 and host 0.4.38.')
+        notes='Scrolling the shell no longer opens the selection bar: COPY appears only after a deliberate long press, and a drag that starts as a scroll keeps scrolling. Copy writes the real Android clipboard from both the selection bar and the keypad, COPY with nothing selected no longer dumps the whole scrollback, and paste keeps shared history accurate for multi-line text. Requires GOD 4.2.0 and host 0.4.38.')
 
     versions = [debian_release] + ([] if debian_only else [god_release])
     chains = [] if debian_only else [metadata]

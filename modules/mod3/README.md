@@ -22,7 +22,7 @@ If GOD is missing, Debian Shell explains what to install instead of downloading 
 - The clipboard row collapses to the height of its text when shown, saving vertical space for the terminal.
 - Tabs, PTYs and scrollback survive rotation, returning to the map/extensions and normal backgrounding. Reopening the manager restores the same sessions. If Android kills the module process, the last tab snapshot is restored on next open and each tab starts a fresh shell.
 
-Long-press a terminal line to select the word under your finger. Keep dragging to extend the selection across lines, then tap **COPY** in the selection bar (or **ALL** to select the whole transcript and **DONE** to clear). Tapping a normal key or switching tabs clears the selection. This replaces the previous behaviour where long-pressing a canvas-rendered terminal selected nothing.
+Long-press a terminal line to select the word under your finger; the selection bar appears when you lift your finger, so scrolling never opens it. After the bar is up, drag on the shell to extend the selection across lines, then tap **COPY** in the bar (or **ALL** to select the whole transcript and **DONE** to clear). A tap without a drag dismisses the bar, and tapping a normal key or switching tabs clears the selection. This replaces the previous behaviour where long-pressing a canvas-rendered terminal selected nothing.
 
 The full manager bundles xterm.js 5.5.0 and FitAddon 0.10.0. Each tab has a terminal grid, a separate alternate screen and up to 3,000 lines of scrollback. Changing the viewport updates the Debian PTY dimensions. Swiping vertically in a full-screen TUI (Codex, Freebuff and similar) sends wheel events; TUIs without mouse reporting fall back to PageUp/PageDown.
 
@@ -42,7 +42,7 @@ Tapping the terminal grid focuses it for hardware keys without opening the Andro
 
 Readline's erase replies are applied immediately to the terminal buffer. Backspace therefore removes the character on screen at once instead of waiting for Enter to redraw the prompt.
 
-- `COPY` copies the terminal selection, or the full transcript when nothing is selected.
+- `COPY` copies the terminal selection to the Android clipboard, from the same path the selection bar uses. With nothing selected it asks you to long-press and select first instead of copying the whole transcript.
 - `PASTE` injects clipboard text into the active shell.
 - `SEL ALL` selects the terminal for a manual copy.
 - Shortcuts: `Ctrl+Shift+C` copy, `Ctrl+Shift+V` paste, `Ctrl+Shift+A` select all.

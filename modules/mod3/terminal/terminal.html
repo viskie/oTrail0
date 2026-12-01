@@ -4,6 +4,10 @@
 @font-face{font-family:JetBrains;src:url(data:font/woff2;base64,__FONT__) format('woff2')}
 html,body,.screen{margin:0;height:100%;overflow:hidden;background:#080b11}
 .screen,.xterm{touch-action:none;overscroll-behavior:none}
+/* Native text selection would add Android's own copy toolbar on long press; the
+ in-page selection bar owns copying instead, including while scrolling. */
+html,body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+ -webkit-tap-highlight-color:transparent}
 .selbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:6px;align-items:center;
  padding:6px 8px;background:#0b0e13;border-top:1px solid #2a3555;font:11px/1.2 monospace;color:#8494a3}
 .selbar[hidden]{display:none}
@@ -16,7 +20,8 @@ __CSS__
 <script>
 const tabs=new Map();
 let active, prefs={size:13,font:'monospace',theme:0,palette:{},contrast:4.5};
-let selecting=false, pressTimer=0, pressX=0, pressY=0, pressMoved=false, anchor=null;
+let selecting=false, longPressed=false, extending=false,
+ pressTimer=0, pressX=0, pressY=0, pressMoved=false, anchor=null;
 const selbar=document.createElement('div');
 selbar.className='selbar';selbar.hidden=true;
 selbar.innerHTML='<span class="msg"></span><button data-a="copy">COPY</button>'
@@ -24,14 +29,9 @@ selbar.innerHTML='<span class="msg"></span><button data-a="copy">COPY</button>'
 document.body.appendChild(selbar);
 function flash(text){const msg=selbar.querySelector('.msg');if(msg)msg.textContent=text;}
 function hideSelectionBar(){selbar.hidden=true;}
-function clearSelection(){selecting=false;anchor=null;hideSelectionBar();
+function clearSelection(){selecting=false;longPressed=false;extending=false;anchor=null;hideSelectionBar();
  if(active&&active.term)active.term.clearSelection();}
 function cancelPress(){if(pressTimer){clearTimeout(pressTimer);pressTimer=0;}}
-function bufferText(tab){
- const b=tab.term.buffer.active, lines=[];
- for(let i=0;i<b.length;i++){const line=b.getLine(i);if(line)lines.push(line.translateToString(true));}
- return lines.join('\n').trimEnd();
-}
 function cellAt(tab,x,y){
  const rect=tab.el.getBoundingClientRect();
  const cols=Math.max(1,tab.term.cols), rows=Math.max(1,tab.term.rows);
@@ -59,6 +59,7 @@ function selectRange(tab,a,b){
   tab.term.select(b.col,b.row,(a.row-b.row)*cols+(a.col-b.col)+1);
 }
 async function copyText(text){
+ try{if(window.Shell&&Shell.clipboard&&Shell.clipboard(text))return true;}catch(e){}
  try{if(navigator.clipboard&&navigator.clipboard.writeText){
   await navigator.clipboard.writeText(text);return true;}}catch(e){}
  try{const area=document.createElement('textarea');area.value=text;
@@ -70,8 +71,8 @@ selbar.addEventListener('click',async event=>{
  const action=event.target.getAttribute&&event.target.getAttribute('data-a');
  if(!action||!active)return;
  if(action==='copy'||action==='all'){
-  if(action==='all'){active.term.selectAll();selecting=true;anchor=null;selbar.hidden=false;}
-  const text=active.term.getSelection()||bufferText(active);
+  if(action==='all'){active.term.selectAll();selecting=true;longPressed=false;anchor=null;selbar.hidden=false;}
+  const text=active.term.getSelection()||'';
   if(!text.trim()){flash('Nothing to copy');return;}
   flash(await copyText(text)?'Copied '+text.length+' chars':'Copy unavailable');
  }else{clearSelection();}
@@ -158,13 +159,19 @@ function select(id){
   });
   const tab={id,el,term,fit:addon};
   el.addEventListener('contextmenu',event=>event.preventDefault());
+  // Scrolling must never open the copy bar: a long press arms the selection and
+  // the bar appears only when the finger lifts without moving.
   el.addEventListener('touchstart',event=>{
    if(tab!==active)return;
    cancelPress();
-   if(event.touches.length!==1){pressMoved=true;return;}
+   if(event.touches.length!==1){pressMoved=true;extending=false;return;}
+   const point=event.touches[0];
+   pressX=point.clientX;
+   pressY=point.clientY;
    pressMoved=false;
-   pressX=event.touches[0].clientX;
-   pressY=event.touches[0].clientY;
+   if(selecting){extending=true;return;}
+   extending=false;
+   longPressed=false;
    pressTimer=setTimeout(()=>{
     pressTimer=0;
     if(tab!==active||pressMoved)return;
@@ -172,27 +179,43 @@ function select(id){
     const word=wordAt(tab,cell);
     anchor={col:word.start,row:cell.row};
     tab.term.select(word.start,word.row,word.length);
-    selecting=true;
-    selbar.hidden=false;
-    flash('Selected · drag to extend · COPY');
-   },420);
+    longPressed=true;
+   },500);
   },{passive:true});
   el.addEventListener('touchmove',event=>{
    if(event.touches.length!==1)return;
    const point=event.touches[0];
-   if(!selecting){
-    if(Math.abs(point.clientX-pressX)>10||Math.abs(point.clientY-pressY)>10){
-     pressMoved=true;cancelPress();
-    }
+   if(extending){
+    if(tab!==active||!anchor)return;
+    if(!pressMoved&&(Math.abs(point.clientX-pressX)>10||Math.abs(point.clientY-pressY)>10))
+     pressMoved=true;
+    if(!pressMoved)return;
+    event.preventDefault();
+    selectRange(tab,anchor,cellAt(tab,point.clientX,point.clientY));
+    flash('Selected · drag to extend · COPY');
     return;
    }
-   if(tab!==active)return;
-   event.preventDefault();
-   const cell=cellAt(tab,point.clientX,point.clientY);
-   if(anchor)selectRange(tab,anchor,cell);
-   flash('Selected · drag to extend · COPY');
+   if(!pressMoved&&(Math.abs(point.clientX-pressX)>10||Math.abs(point.clientY-pressY)>10)){
+    pressMoved=true;
+    cancelPress();
+    if(longPressed){longPressed=false;if(tab.term.hasSelection())tab.term.clearSelection();}
+   }
   },{passive:false});
-  const endPress=()=>{cancelPress();};
+  const endPress=()=>{
+   cancelPress();
+   if(extending){
+    extending=false;
+    if(!pressMoved)clearSelection();
+    return;
+   }
+   if(longPressed){
+    longPressed=false;
+    if(pressMoved)return;
+    selecting=true;
+    selbar.hidden=false;
+    flash('Selected · drag to extend · COPY');
+   }
+  };
   el.addEventListener('touchend',endPress);
   el.addEventListener('touchcancel',endPress);
   let touch={on:false,last:0,acc:0};
@@ -223,12 +246,9 @@ function drop(id){
  if(active===tab){clearSelection();active=null;}
  tab.term.dispose();tab.el.remove();tabs.delete(id);
 }
-function selected(){
- if(!active)return '';
- const t=active.term;if(t.hasSelection())return t.getSelection();
- const b=t.buffer.active, lines=[];
- for(let i=0;i<b.length;i++)lines.push(b.getLine(i).translateToString(true));
- return lines.join('\n').trimEnd();
+function selectionText(){
+ if(!active||!active.term)return '';
+ return active.term.hasSelection()?active.term.getSelection():'';
 }
 new ResizeObserver(()=>fit(active)).observe(document.body);
 </script>

@@ -283,6 +283,10 @@ public final class DebianShell implements ModuleV1 {
         }
       });
     }
+    /** Copy from the in-page selection bar straight into the Android clipboard. */
+    @android.webkit.JavascriptInterface public boolean clipboard(String text) {
+      return copyToClipboard(text);
+    }
     @android.webkit.JavascriptInterface public void size(int id, int cols, int rows) {
       ui(() -> {
         if (active == null || active.number != id) return;
@@ -1438,16 +1442,34 @@ public final class DebianShell implements ModuleV1 {
 
   private void copyTerminal() {
     if (!pageReady) return;
-    terminal.evaluateJavascript("selected()", value -> {
+    terminal.evaluateJavascript("selectionText()", value -> {
       if (closed) return;
       try {
         String text = new org.json.JSONArray("[" + value + "]").getString(0);
-        if (text.isEmpty()) { show("Nothing to copy"); return; }
-        ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
-        clipboard.setPrimaryClip(ClipData.newPlainText("oTraiL shell", text));
-        show("Copied " + text.length() + " characters");
+        if (text.trim().isEmpty()) {
+          show("Long-press the shell to select text, then COPY");
+          return;
+        }
+        copyToClipboard(text);
       } catch (Exception failure) { debug("Copy failed · " + failure); }
     });
+  }
+
+  /** Single clipboard path shared by the keypad, the selection bar and hardware shortcuts. */
+  private boolean copyToClipboard(String text) {
+    Activity owner = activity;
+    if (owner == null || text == null || text.isEmpty()) return false;
+    try {
+      ClipboardManager clipboard =
+          (ClipboardManager) owner.getSystemService(Context.CLIPBOARD_SERVICE);
+      if (clipboard == null) return false;
+      clipboard.setPrimaryClip(ClipData.newPlainText("oTraiL shell", text));
+      show("Copied " + text.length() + " characters");
+      return true;
+    } catch (Exception failure) {
+      debug("Clipboard write failed · " + failure);
+      return false;
+    }
   }
 
   private void pasteTerminal() {
@@ -1468,9 +1490,19 @@ public final class DebianShell implements ModuleV1 {
       show("Clipboard is empty");
       return;
     }
-    session.line.append(text);
-    send(session, text.toString());
-    show("Pasted " + text.length() + " characters");
+    String pasted = text.toString().replace("\r\n", "\n").replace('\r', '\n');
+    // Keep the tracked command line in step with pasted newlines so the next
+    // Enter does not record the previous line again in the shared history.
+    int start = 0;
+    for (int index = 0; index < pasted.length(); index++) {
+      if (pasted.charAt(index) != '\n') continue;
+      session.line.append(pasted, start, index);
+      recordCommand(session);
+      start = index + 1;
+    }
+    if (start < pasted.length()) session.line.append(pasted, start, pasted.length());
+    send(session, pasted);
+    show("Pasted " + pasted.length() + " characters");
   }
 
   private void selectAll() {
