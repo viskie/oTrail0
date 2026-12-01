@@ -34,6 +34,27 @@ files, and phone storage access depends on the All files access grant.
 Listing, copy, move, delete, rename, PDF and permission failures are reported to the
 **LOGGER** module (`mod6`) through the host event log.
 
-**SFTP folders** — Tap **+** after APP DATA and enter the SSH host, port, username, password and starting directory. Compare the first connection fingerprint with the server administrator's fingerprint before trusting it. Saved folders appear as tabs. Tap a directory to browse, or a file to download with Android's document picker. Long-press a folder tab to forget its credentials and host key. This version uses the SSH SFTP subsystem and password authentication.
+**Adding locations** — The **+** button floats on the bottom-right edge, so it stays in place while
+saved locations fill the tab row. Tap it and choose **SFTP folder** or **Google Drive account**.
+Both kinds of saved location appear as tabs, side by side, and long-pressing a tab forgets it.
+
+**SFTP folders** — Enter the SSH host, port, username, password and starting directory. Compare
+the first connection fingerprint with the server administrator's fingerprint before trusting it.
+Tap a directory to browse, or a file to download with Android's document picker. Long-press a
+folder tab to forget its credentials and host key. This version uses the SSH SFTP subsystem and
+password authentication.
+
+**Google Drive accounts** — Multiple Google accounts can be connected and browsed together. Tap
+**+** → **Google Drive account**, then paste an OAuth client ID and secret from a Google Cloud
+Console project with the Google Drive API enabled; the credential type is **Desktop app** (its
+loopback redirect is supported). **Sign in** opens your browser, and the module saves only the
+resulting refresh token, encrypted on the device. While the OAuth app is in testing, add each
+Google account as a test user in the Cloud Console and expect the “unverified app” notice.
+Browse folders, open file details, download files to a document picker destination, and use
+**↑ UP** to move back up the Drive folder tree. Google Docs, Sheets and Slides cannot be
+downloaded as files — the module reports this instead of saving an unusable copy. Removing the
+tab forgets the account; revoke access later in the Google account's third-party apps page.
+
+Remote search covers SFTP folders only; Google Drive folders list their own contents.
 
 The search field filters file and folder names in the open folder and its descendants across local and SFTP sources. Results show relative paths; clear the query to return to the open folder. Searches skip directory symlinks and show up to 250 matches.

@@ -73,6 +73,10 @@ public final class FileManagerModule implements ModuleV1 {
   private boolean loading;
   private List<File> entries = new ArrayList<>();
   private Button pasteButton, grantButton;
+  private View addButton;
+  private String downloadKind = "sftp";
+  private final List<String> driveIds = new ArrayList<>();
+  private final List<String> driveNames = new ArrayList<>();
   private final Handler main = new Handler(Looper.getMainLooper());
 
   @Override public String id() {
@@ -95,6 +99,11 @@ public final class FileManagerModule implements ModuleV1 {
     container.addView(listScreen, new FrameLayout.LayoutParams(-1, -1));
     container.addView(viewerScreen, new FrameLayout.LayoutParams(-1, -1));
     container.addView(pdfScreen, new FrameLayout.LayoutParams(-1, -1));
+    addButton = buildAddButton();
+    FrameLayout.LayoutParams addParams = new FrameLayout.LayoutParams(dp(46), dp(46),
+        Gravity.BOTTOM | Gravity.END);
+    addParams.setMargins(0, 0, dp(14), dp(14));
+    container.addView(addButton, addParams);
     show(listScreen);
     if (!root("debian").isDirectory() && root("phone").isDirectory()) rootKey = "phone";
     rebuildRoots();
@@ -163,6 +172,7 @@ public final class FileManagerModule implements ModuleV1 {
     scroll.setFillViewport(true);
     entriesList = new LinearLayout(activity);
     entriesList.setOrientation(LinearLayout.VERTICAL);
+    entriesList.setPadding(0, 0, 0, dp(58));
     scroll.addView(entriesList, new ScrollView.LayoutParams(-1, -2));
     root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
     return root;
@@ -202,6 +212,81 @@ public final class FileManagerModule implements ModuleV1 {
     remoteBase = null;
     rebuildRoots();
     listRemote(profile,profile.optString("folder"));
+  }
+
+  private void selectDrive(String id, org.json.JSONObject profile) {
+    rootKey = id;
+    current = null;
+    remoteBase = null;
+    driveIds.clear();
+    driveNames.clear();
+    driveIds.add("root");
+    driveNames.add("My Drive");
+    rebuildRoots();
+    listCurrentDrive(profile);
+  }
+
+  private void listCurrentDrive(org.json.JSONObject profile) {
+    resetSearch();
+    final int ticket = ++listing;
+    final String folderId = driveIds.get(driveIds.size() - 1);
+    actionsRow.setVisibility(View.GONE);
+    entriesList.removeAllViews();
+    searchField.setEnabled(false);
+    pathText.setText(profile.optString("account") + " · " + TextUtils.join(" / ", driveNames));
+    setStatus("Loading Google Drive…", MUTED);
+    remoteWorker.execute(() -> {
+      List<GoogleDrive.Entry> rows = null;
+      String failure = null;
+      try {
+        rows = GoogleDrive.list(profile, folderId);
+      } catch (Exception error) {
+        failure = error.getMessage();
+      }
+      final List<GoogleDrive.Entry> listed = rows;
+      final String problem = failure;
+      main.post(() -> {
+        if (activity == null || ticket != listing) return;
+        if (problem != null) {
+          logError("drive-list-failed", new Exception(problem));
+          setStatus(problem, RED);
+          entriesList.addView(chip("RETRY", () -> listCurrentDrive(profile)));
+          return;
+        }
+        for (GoogleDrive.Entry entry : listed) entriesList.addView(driveRow(profile, entry));
+        if (listed.isEmpty()) entriesList.addView(note("This folder is empty."));
+        setStatus(listed.size() + " entr" + (listed.size() == 1 ? "y" : "ies")
+            + " · Tap a file to save a copy", MUTED);
+      });
+    });
+  }
+
+  private View driveRow(org.json.JSONObject profile, GoogleDrive.Entry entry) {
+    String detail = entry.directory ? "Folder"
+        : entry.googleDocument ? "Google document" : FileOps.size(entry.bytes);
+    detail += " · " + FileOps.date(entry.modified);
+    return entryRow(entry.name, entry.directory, detail, () -> {
+      if (entry.directory) {
+        driveIds.add(entry.id);
+        driveNames.add(entry.name);
+        listCurrentDrive(profile);
+      } else {
+        chooseDriveDownload(profile, entry);
+      }
+    }, null);
+  }
+
+  private void chooseDriveDownload(org.json.JSONObject profile, GoogleDrive.Entry entry) {
+    if (entry.googleDocument) {
+      setStatus("Google documents must be exported from Drive in a browser.", RED);
+      return;
+    }
+    downloadProfile = profile;
+    downloadPath = entry.id;
+    downloadKind = "drive";
+    activity.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+        .addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream")
+        .putExtra(Intent.EXTRA_TITLE, entry.name), SFTP_SAVE);
   }
 
   private void listRemote(org.json.JSONObject profile, String path) {
@@ -255,7 +340,7 @@ public final class FileManagerModule implements ModuleV1 {
   }
 
   private void chooseDownload(org.json.JSONObject profile,String path,String name) {
-    downloadProfile=profile; downloadPath=path;
+    downloadProfile=profile; downloadPath=path; downloadKind="sftp";
     activity.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
         .addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream")
         .putExtra(Intent.EXTRA_TITLE,name),SFTP_SAVE);
@@ -265,14 +350,20 @@ public final class FileManagerModule implements ModuleV1 {
     if(request!=SFTP_SAVE) return;
     org.json.JSONObject profile=downloadProfile;
     String path=downloadPath;
-    downloadProfile=null; downloadPath=null;
+    final boolean drive="drive".equals(downloadKind);
+    downloadProfile=null; downloadPath=null; downloadKind="sftp";
     if(result!=Activity.RESULT_OK || data==null || data.getData()==null || profile==null)return;
     android.content.ContentResolver resolver=activity.getContentResolver();
     Uri target=data.getData();
     setStatus("Downloading…",MUTED);
     remoteWorker.execute(()->{
       try {
-        RemoteFolders.connect(profile,channel->{
+        if(drive){
+          try(java.io.OutputStream out=resolver.openOutputStream(target,"wt")){
+            if(out==null)throw new java.io.IOException("Cannot open destination");
+            GoogleDrive.download(profile,path,out);
+          }
+        } else RemoteFolders.connect(profile,channel->{
           try(java.io.OutputStream out=resolver.openOutputStream(target,"wt")){
             if(out==null)throw new java.io.IOException("Cannot open destination");
             channel.get(RemoteFolders.literal(path),out);
@@ -288,14 +379,18 @@ public final class FileManagerModule implements ModuleV1 {
     rootChips.addView(rootChip("DEBIAN", "debian"));
     rootChips.addView(rootChip("PHONE", "phone"));
     rootChips.addView(rootChip("APP DATA", "app"));
-    rootChips.addView(chip("+",this::configureRemote));
     for(Map.Entry<String,org.json.JSONObject> item:remoteProfiles.entrySet()){
       org.json.JSONObject profile=item.getValue();
-      String title=profile.optString("user")+"@"+profile.optString("host")+":"+profile.optString("folder");
+      final boolean drive="google".equals(profile.optString("type"));
+      final String title=drive?profile.optString("account")+" · Google Drive"
+          :profile.optString("user")+"@"+profile.optString("host")+":"+profile.optString("folder");
       View source=rootChip(title,item.getKey());
-      source.setOnClickListener(v->selectRemote(item.getKey(),profile));
+      source.setOnClickListener(v->{
+        if(drive)selectDrive(item.getKey(),profile);else selectRemote(item.getKey(),profile);
+      });
       source.setOnLongClickListener(v->{
-        new AlertDialog.Builder(activity).setTitle("Forget SFTP folder?").setMessage(title)
+        new AlertDialog.Builder(activity)
+            .setTitle(drive?"Forget Google Drive account?":"Forget SFTP folder?").setMessage(title)
             .setNegativeButton("Cancel",null).setPositiveButton("Forget",(d,w)->{
               remotes.prefs.edit().remove(item.getKey()).apply(); remoteProfiles.remove(item.getKey());
               if(rootKey.equals(item.getKey())) {rootKey="app"; open(root(rootKey));}
@@ -304,6 +399,96 @@ public final class FileManagerModule implements ModuleV1 {
       });
       rootChips.addView(source);
     }
+  }
+
+  /** Floating add button; it stays on the right edge as saved locations accumulate. */
+  private View buildAddButton() {
+    TextView button = new TextView(activity);
+    button.setText("+");
+    button.setTextSize(22);
+    button.setTypeface(Typeface.DEFAULT_BOLD);
+    button.setGravity(Gravity.CENTER);
+    button.setTextColor(0xff000000);
+    button.setContentDescription("Add a storage location");
+    button.setElevation(dp(8));
+    GradientDrawable frame = new GradientDrawable();
+    frame.setShape(GradientDrawable.OVAL);
+    frame.setColor(CYAN);
+    frame.setStroke(dp(1), 0xff000000);
+    button.setBackground(frame);
+    button.setOnClickListener(v -> addLocation());
+    return button;
+  }
+
+  private void addLocation() {
+    String[] options = {"SFTP folder", "Google Drive account"};
+    new AlertDialog.Builder(activity).setTitle("Add location")
+        .setItems(options, (dialog, index) -> {
+          if (index == 0) configureRemote();
+          else configureDrive();
+        })
+        .setNegativeButton("CANCEL", null)
+        .show();
+  }
+
+  private void configureDrive() {
+    LinearLayout form = new LinearLayout(activity);
+    form.setOrientation(LinearLayout.VERTICAL);
+    form.setPadding(dp(14), 0, dp(14), 0);
+    TextView help = label("Create an OAuth client of type Desktop app in Google Cloud Console,"
+        + " enable the Google Drive API, and paste its client ID and secret. Sign-in continues in"
+        + " your browser; each account you add becomes its own tab.", 10, MUTED);
+    help.setPadding(0, dp(6), 0, dp(8));
+    EditText clientId = field(""), clientSecret = field("");
+    clientId.setHint("OAuth client ID");
+    clientSecret.setHint("OAuth client secret");
+    form.addView(help);
+    form.addView(clientId);
+    form.addView(clientSecret);
+    ScrollView scroller = new ScrollView(activity);
+    scroller.addView(form);
+    AlertDialog dialog = new AlertDialog.Builder(activity).setTitle("Connect Google Drive")
+        .setView(scroller).setNegativeButton("Cancel", null)
+        .setPositiveButton("Sign in", null).create();
+    dialog.setOnShowListener(event -> dialog.getButton(-1).setOnClickListener(v -> {
+      String id = clientId.getText().toString().trim();
+      String secret = clientSecret.getText().toString().trim();
+      if (id.isEmpty() || secret.isEmpty()) {
+        clientId.setError("Enter the OAuth client ID and secret");
+        return;
+      }
+      dialog.dismiss();
+      signInDrive(id, secret);
+    }));
+    dialog.show();
+  }
+
+  private void signInDrive(String clientId, String clientSecret) {
+    final Activity owner = activity;
+    setStatus("Waiting for Google sign-in in the browser…", CYAN);
+    new Thread(() -> {
+      try {
+        final org.json.JSONObject profile = GoogleDrive.authorize(owner, clientId, clientSecret);
+        final String id = "gdrive-" + java.util.UUID.randomUUID();
+        main.post(() -> {
+          if (activity == null) return;
+          try {
+            remotes.save(id, profile);
+            remoteProfiles.put(id, profile);
+          } catch (Exception error) {
+            logError("save-drive-failed", error);
+            setStatus("Could not save the account: " + error.getMessage(), RED);
+            return;
+          }
+          selectDrive(id, profile);
+        });
+      } catch (Exception error) {
+        logError("drive-sign-in-failed", error);
+        main.post(() -> {
+          if (activity != null) setStatus("Google sign-in failed: " + error.getMessage(), RED);
+        });
+      }
+    }, "files-drive-signin").start();
   }
 
   private View rootChip(String text, String key) {
@@ -333,6 +518,16 @@ public final class FileManagerModule implements ModuleV1 {
   }
 
   private void goUp() {
+    if(rootKey.startsWith("gdrive-")){
+      org.json.JSONObject profile=remoteProfiles.get(rootKey);
+      if(profile==null)return;
+      if(driveIds.size()>1){
+        driveIds.remove(driveIds.size()-1);
+        driveNames.remove(driveNames.size()-1);
+        listCurrentDrive(profile);
+      } else setStatus("Already at the top of Google Drive.",MUTED);
+      return;
+    }
     if(rootKey.startsWith("sftp-")){
       if(remoteBase!=null && remotePath!=null && !remotePath.equals(remoteBase)){
         int slash=remotePath.lastIndexOf('/');
@@ -1026,6 +1221,8 @@ public final class FileManagerModule implements ModuleV1 {
     listScreen.setVisibility(screen == listScreen ? View.VISIBLE : View.GONE);
     viewerScreen.setVisibility(screen == viewerScreen ? View.VISIBLE : View.GONE);
     pdfScreen.setVisibility(screen == pdfScreen ? View.VISIBLE : View.GONE);
+    if (addButton != null)
+      addButton.setVisibility(screen == listScreen ? View.VISIBLE : View.GONE);
   }
 
   private void setStatus(String text, int color) {
