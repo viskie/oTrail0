@@ -76,10 +76,16 @@ selbar.addEventListener('click',async event=>{
   flash(await copyText(text)?'Copied '+text.length+' chars':'Copy unavailable');
  }else{clearSelection();}
 });
+// ANSI black must stay readable: programs that print SGR 30/90 (Ink/chalk CLIs that
+// assume a light terminal, dim labels, log prefixes) would otherwise draw #000000 text
+// on this near-black background and look blank.
 const themes=[
- {background:'#080b11',foreground:'#d7f5f7',cursor:'#54e5d8'},
- {background:'#000000',foreground:'#e6e6e6',cursor:'#b2ff59'},
- {background:'#101010',foreground:'#ffffff',cursor:'#ffff00',brightBlack:'#aaaaaa'}
+ {background:'#080b11',foreground:'#d7f5f7',cursor:'#54e5d8',
+  black:'#7c8ea1',brightBlack:'#a3b4c4'},
+ {background:'#000000',foreground:'#e6e6e6',cursor:'#b2ff59',
+  black:'#808080',brightBlack:'#a8a8a8'},
+ {background:'#101010',foreground:'#ffffff',cursor:'#ffff00',
+  black:'#8a8a8a',brightBlack:'#c0c0c0'}
 ];
 function fit(tab){
  if(!tab || tab!==active)return;
@@ -120,7 +126,7 @@ function select(id){
  if(!tabs.has(id)){
   const el=document.createElement('div');el.className='screen';document.body.appendChild(el);
   const term=new Terminal({fontSize:prefs.size,fontFamily:prefs.font,theme:themes[prefs.theme],
-    scrollback:3000,cursorBlink:true,allowProposedApi:false});
+    scrollback:3000,cursorBlink:true,allowProposedApi:false,minimumContrastRatio:4.5});
   const addon=new FitAddon.FitAddon();term.loadAddon(addon);term.open(el);
   el.addEventListener('pointerdown',()=>{
     term.textarea.inputMode=Shell.hardwareKeyboard()?'none':'text';

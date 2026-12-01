@@ -155,11 +155,13 @@ public final class DebianShell implements ModuleV1 {
     TextView title = label("Debian shell manager", UiConfig.MODULE_HEADER_SIZE_SP, UiConfig.MODULE_TEXT);
     title.setTypeface(Typeface.create(UiConfig.STATUS_FONT, Typeface.BOLD));
     bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-    bar.addView(chip("Aa", this::appearance));
     bar.addView(chip("REPAIR", this::repair),
         new LinearLayout.LayoutParams(-2, dp(UiConfig.MODULE_KEY_HEIGHT_DP)));
     bar.addView(chip("HALT", this::exitAll),
         new LinearLayout.LayoutParams(-2, dp(UiConfig.MODULE_KEY_HEIGHT_DP)));
+    Button text = chip("TEXT", this::appearance);
+    text.setContentDescription("Configure terminal font and colors");
+    bar.addView(text, new LinearLayout.LayoutParams(-2, dp(UiConfig.MODULE_KEY_HEIGHT_DP)));
 
     LinearLayout.LayoutParams params =
         new LinearLayout.LayoutParams(-1, dp(UiConfig.MODULE_HEADER_HEIGHT_DP));
@@ -313,7 +315,7 @@ public final class DebianShell implements ModuleV1 {
     String[] items = {"Colors · " + themes[prefs.getInt("theme",0)],
         "Font · " + (prefs.getBoolean("jetbrains",false) ? "JetBrains Mono" : "System Mono"),
         "Size · " + prefs.getInt("size",13), "Toggle clipboard controls", "Toggle shell keyboard"};
-    new AlertDialog.Builder(activity).setTitle("Terminal appearance").setItems(items,(d,i) -> {
+    new AlertDialog.Builder(activity).setTitle("Shell text · font and colors").setItems(items,(d,i) -> {
       if (i == 0) new AlertDialog.Builder(activity).setItems(themes,(dialog,n) -> {
         prefs.edit().putInt("theme",n).apply(); applyAppearance();
       }).show();
@@ -757,8 +759,25 @@ public final class DebianShell implements ModuleV1 {
   }
 
   private void repair() {
-    closeSessions();
-    setup(true);
+    confirm("Repair the Debian image?",
+        "Every shell tab closes and the Debian root filesystem is deleted and extracted again. "
+            + "Files you saved inside the image, including /root, are lost.",
+        () -> {
+          closeSessions();
+          setup(true);
+        });
+  }
+
+  /** Header actions that end or wipe a session ask before running. */
+  private void confirm(String title, String message, Runnable action) {
+    Activity owner = activity;
+    if (owner == null) return;
+    new AlertDialog.Builder(owner)
+        .setTitle(title)
+        .setMessage(message)
+        .setNegativeButton("Cancel", null)
+        .setPositiveButton("Continue", (dialog, which) -> action.run())
+        .show();
   }
 
   private void startShell() {
@@ -1029,6 +1048,9 @@ public final class DebianShell implements ModuleV1 {
         builder.environment().put("HOME", "/root");
         builder.environment().put("SHELL", "/usr/bin/bash");
         builder.environment().put("TERM", "xterm-256color");
+        // Tell colour-aware CLIs this is a dark terminal; without it some pick a
+        // light-theme palette and print black text on our near-black background.
+        builder.environment().put("COLORFGBG", "15;0");
         builder.environment().put("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
         builder.environment().put("LANG", "C.UTF-8");
         builder.environment().put("PROOT_TMP_DIR", owner.getCacheDir().getPath());
@@ -1326,9 +1348,13 @@ public final class DebianShell implements ModuleV1 {
   }
 
   private void exitAll() {
-    closeSessions();
-    if (host != null) host.keepProcessAlive(false);
-    if (activity != null) activity.finish();
+    confirm("Halt every shell?",
+        "All " + sessions.size() + " shell tab(s) close and running commands are stopped.",
+        () -> {
+          closeSessions();
+          if (host != null) host.keepProcessAlive(false);
+          if (activity != null) activity.finish();
+        });
   }
 
   private void closeSessions() {
