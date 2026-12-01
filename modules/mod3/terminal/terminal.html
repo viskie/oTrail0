@@ -15,7 +15,7 @@ __CSS__
 </style><body><script>__XTERM__</script><script>__FIT__</script>
 <script>
 const tabs=new Map();
-let active, prefs={size:13,font:'monospace',theme:0};
+let active, prefs={size:13,font:'monospace',theme:0,palette:{},contrast:4.5};
 let selecting=false, pressTimer=0, pressX=0, pressY=0, pressMoved=false, anchor=null;
 const selbar=document.createElement('div');
 selbar.className='selbar';selbar.hidden=true;
@@ -92,15 +92,22 @@ function fit(tab){
  tab.fit.fit();
  Shell.size(tab.id,tab.term.cols,tab.term.rows);
 }
-function configure(size,font,theme){
- prefs={size,font,theme};
+function configure(size,font,theme,palette,contrast){
+ let custom={};
+ try{custom=JSON.parse(palette||'{}')||{}}catch(e){custom={};}
+ prefs={size,font,theme,palette:custom,contrast:contrast||4.5};
+ const base=themes[theme]||themes[0];
+ const theme_=Object.assign({},base,custom);
  for(const tab of tabs.values()){
   tab.term.options.fontSize=size;
   tab.term.options.fontFamily=font;
-  tab.term.options.theme=themes[theme];
+  tab.term.options.theme=theme_;
+  tab.term.options.minimumContrastRatio=prefs.contrast;
  }
+ document.body.style.background=theme_.background||'#080b11';
  document.fonts.ready.then(()=>fit(active));
 }
+function refit(){fit(active);}
 function wheel(tab,direction){
  if(!tab)return;
  const alt=tab.term.buffer.active.type==='alternate';
@@ -125,13 +132,30 @@ function select(id){
  if(active)active.el.hidden=true;
  if(!tabs.has(id)){
   const el=document.createElement('div');el.className='screen';document.body.appendChild(el);
-  const term=new Terminal({fontSize:prefs.size,fontFamily:prefs.font,theme:themes[prefs.theme],
-    scrollback:3000,cursorBlink:true,allowProposedApi:false,minimumContrastRatio:4.5});
+  const term=new Terminal({fontSize:prefs.size,fontFamily:prefs.font,
+    theme:Object.assign({},themes[prefs.theme]||themes[0],prefs.palette||{}),
+    scrollback:3000,cursorBlink:true,allowProposedApi:false,
+    minimumContrastRatio:prefs.contrast||4.5});
   const addon=new FitAddon.FitAddon();term.loadAddon(addon);term.open(el);
-  el.addEventListener('pointerdown',()=>{
-    term.textarea.inputMode=Shell.hardwareKeyboard()?'none':'text';
-  },true);
-  term.textarea.addEventListener('focus',()=>Shell.focused(id));
+  // The custom keypad drives the PTY, so tapping the grid must never summon the
+  // Android keyboard over the top of the shell.
+  const input=term.textarea;
+  input.setAttribute('autocorrect','off');
+  input.setAttribute('autocapitalize','none');
+  input.setAttribute('spellcheck','false');
+  input.setAttribute('inputmode','none');
+  input.inputMode='none';
+  el.addEventListener('pointerdown',()=>{input.inputMode='none';},true);
+  input.addEventListener('focus',()=>{input.inputMode='none';Shell.focused(id);});
+  // Ctrl+Enter submits the prompt instead of inserting a newline, even inside a
+  // TUI input box that maps Enter/LF to "new line".
+  term.attachCustomKeyEventHandler(event=>{
+    if(event.type==='keydown'&&event.key==='Enter'&&(event.ctrlKey||event.metaKey)){
+      Shell.input(id,'\r');
+      return false;
+    }
+    return true;
+  });
   const tab={id,el,term,fit:addon};
   el.addEventListener('contextmenu',event=>event.preventDefault());
   el.addEventListener('touchstart',event=>{

@@ -20,6 +20,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
@@ -51,7 +52,7 @@ public final class DebianShell implements ModuleV1 {
   private static final int KEY_MOD = 1;
   private static final int KEY_ACTION = 2;
   private static final int KEY_ACTIVE = 3;
-  private static final int KEYBOARD_ROW_HEIGHT_DP = 26;
+  private static final int KEYBOARD_ROW_HEIGHT_DP = 29;
 
   private Activity activity;
   private Host host;
@@ -69,6 +70,8 @@ public final class DebianShell implements ModuleV1 {
 
 
   private final List<Session> sessions = new ArrayList<>();
+  /** One command history shared by every tab so a command typed in one is recallable in all. */
+  private final List<String> history = new ArrayList<>();
   private Session active;
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final ExecutorService io = Executors.newCachedThreadPool();
@@ -127,6 +130,7 @@ public final class DebianShell implements ModuleV1 {
     root.addView(debugText);
     root.addView(navRow());
 
+    restoreHistory();
     int restoredActive = restoreState();
     buildTabs();
     if (active == null && !sessions.isEmpty()) {
@@ -212,7 +216,13 @@ public final class DebianShell implements ModuleV1 {
       }
     });
     terminal.setOnFocusChangeListener((view, focused) -> {
-      if (focused) terminalInput = true;
+      if (!focused) return;
+      terminalInput = true;
+      hideSoftKeyboard();
+    });
+    terminal.addOnLayoutChangeListener((view, left, top, right, bottom,
+        oldLeft, oldTop, oldRight, oldBottom) -> {
+      if (bottom - top != oldBottom - oldTop) refit();
     });
     terminal.addJavascriptInterface(new Bridge(), "Shell");
     try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(host.packageFile());
@@ -236,15 +246,25 @@ public final class DebianShell implements ModuleV1 {
     else waitingScripts.add(script);
   }
 
-  public final class Bridge {
-    @android.webkit.JavascriptInterface public boolean hardwareKeyboard() {
-      for (int id : android.view.InputDevice.getDeviceIds()) {
-        android.view.InputDevice device = android.view.InputDevice.getDevice(id);
-        if (device != null && !device.isVirtual()
-            && device.getKeyboardType() == android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC) return true;
-      }
-      return false;
+  /** The shell keypad is the only touch input; never let Android cover the grid. */
+  private void hideSoftKeyboard() {
+    Activity owner = activity;
+    if (owner == null || terminal == null) return;
+    try {
+      InputMethodManager manager =
+          (InputMethodManager) owner.getSystemService(Context.INPUT_METHOD_SERVICE);
+      if (manager != null) manager.hideSoftInputFromWindow(terminal.getWindowToken(), 0);
+    } catch (Exception ignored) {
+      // Some OEM services refuse to hide an unrelated window token.
     }
+  }
+
+  /** Recompute the terminal grid for the space left above the keypad. */
+  private void refit() {
+    handler.postDelayed(() -> js("refit()"), 90);
+  }
+
+  public final class Bridge {
     @android.webkit.JavascriptInterface public void focused(int id) {
       ui(() -> {
         if (active != null && active.number == id) terminalInput = true;
@@ -304,25 +324,111 @@ public final class DebianShell implements ModuleV1 {
     });
   }
 
+  /** Colour slots exposed by the TEXT menu; the key is the xterm theme field. */
+  private static final String[][] COLOR_SLOTS = {
+      {"Background", "background"},
+      {"Primary text", "foreground"},
+      {"Secondary text", "brightBlack"},
+      {"Cursor", "cursor"},
+      {"Selection", "selectionBackground"},
+      {"ANSI black", "black"},
+      {"ANSI red", "red"},
+      {"ANSI green", "green"},
+      {"ANSI yellow", "yellow"},
+      {"ANSI blue", "blue"},
+      {"ANSI magenta", "magenta"},
+      {"ANSI cyan", "cyan"},
+      {"ANSI white", "white"},
+      {"ANSI bright red", "brightRed"},
+      {"ANSI bright green", "brightGreen"},
+      {"ANSI bright yellow", "brightYellow"},
+      {"ANSI bright blue", "brightBlue"},
+      {"ANSI bright magenta", "brightMagenta"},
+      {"ANSI bright cyan", "brightCyan"},
+      {"ANSI bright white", "brightWhite"}
+  };
+
+  /** Default palette per preset theme, in {@link #COLOR_SLOTS} order. */
+  private static final String[][] THEME_COLORS = {
+      {"#080b11", "#d7f5f7", "#a3b4c4", "#54e5d8", "#264f78", "#7c8ea1", "#ff6b6b",
+       "#7ee787", "#f2cc60", "#79b8ff", "#d2a8ff", "#56d4dd", "#d7f5f7", "#ff9d9d",
+       "#a8e6a3", "#ffe08a", "#a5d6ff", "#e2c4ff", "#8ee6ee", "#ffffff"},
+      {"#000000", "#e6e6e6", "#a8a8a8", "#b2ff59", "#2f4f6f", "#808080", "#ff5555",
+       "#50fa7b", "#f1fa8c", "#8be9fd", "#ff79c6", "#8be9fd", "#f8f8f2", "#ff7a7a",
+       "#7dffb0", "#ffffa4", "#a6f0ff", "#ffa8dd", "#a6f0ff", "#ffffff"},
+      {"#101010", "#ffffff", "#c0c0c0", "#ffff00", "#555555", "#8a8a8a", "#ff7b72",
+       "#7ee787", "#f2cc60", "#79c0ff", "#d2a8ff", "#56d4dd", "#ffffff", "#ffa198",
+       "#aff5b4", "#f8e3a1", "#a5d6ff", "#e2c4ff", "#8ee6ee", "#ffffff"}
+  };
+
+  private interface ColorTarget {
+    void apply(int color);
+  }
+
   private void applyAppearance() {
-    js("configure(" + prefs.getInt("size",13) + ","
-        + JSONObject.quote(prefs.getBoolean("jetbrains",false) ? "JetBrains, monospace" : "monospace")
-        + "," + prefs.getInt("theme",0) + ")");
+    int theme = prefs.getInt("theme", 0);
+    JSONObject palette = themePalette(theme);
+    JSONObject custom = customPalette();
+    java.util.Iterator<String> keys = custom.keys();
+    while (keys.hasNext()) {
+      String key = keys.next();
+      try {
+        palette.put(key, custom.optString(key, palette.optString(key, "#ffffff")));
+      } catch (Exception ignored) {
+        // A malformed custom entry keeps the preset colour.
+      }
+    }
+    js("configure(" + prefs.getInt("size", 13) + ","
+        + JSONObject.quote(prefs.getBoolean("jetbrains", false) ? "JetBrains, monospace" : "monospace")
+        + "," + theme + "," + JSONObject.quote(palette.toString())
+        // Custom colours are applied verbatim; presets keep the readable contrast floor.
+        + "," + (custom.length() > 0 ? "1" : "4.5") + ")");
+  }
+
+  private JSONObject themePalette(int theme) {
+    int index = Math.max(0, Math.min(THEME_COLORS.length - 1, theme));
+    JSONObject palette = new JSONObject();
+    for (int slot = 0; slot < COLOR_SLOTS.length; slot++) {
+      try {
+        palette.put(COLOR_SLOTS[slot][1], THEME_COLORS[index][slot]);
+      } catch (Exception ignored) {
+        // Every slot has a valid key.
+      }
+    }
+    return palette;
+  }
+
+  private JSONObject customPalette() {
+    if (prefs == null) return new JSONObject();
+    try {
+      return new JSONObject(prefs.getString("palette", "{}"));
+    } catch (Exception ignored) {
+      return new JSONObject();
+    }
   }
 
   private void appearance() {
     String[] themes = {"oTrail Dark", "AMOLED", "High contrast"};
-    String[] items = {"Colors · " + themes[prefs.getInt("theme",0)],
-        "Font · " + (prefs.getBoolean("jetbrains",false) ? "JetBrains Mono" : "System Mono"),
-        "Size · " + prefs.getInt("size",13), "Toggle clipboard controls", "Toggle shell keyboard"};
-    new AlertDialog.Builder(activity).setTitle("Shell text · font and colors").setItems(items,(d,i) -> {
+    int theme = Math.max(0, Math.min(themes.length - 1, prefs.getInt("theme", 0)));
+    boolean custom = customPalette().length() > 0;
+    String[] items = {
+        "Theme · " + themes[theme],
+        "Colours · " + (custom ? "customised" : "theme defaults"),
+        "Font · " + (prefs.getBoolean("jetbrains", false) ? "JetBrains Mono" : "System Mono"),
+        "Size · " + prefs.getInt("size", 13),
+        "Haptic feedback · " + (prefs.getBoolean("haptic", false) ? "On" : "Off"),
+        "Clipboard controls · " + (prefs.getBoolean("tools", true) ? "Shown" : "Hidden"),
+        "Shell keyboard · " + (prefs.getBoolean("keypad", true) ? "Shown" : "Hidden"),
+        "Reset custom colours"};
+    new AlertDialog.Builder(activity).setTitle("Shell text · font and colours").setItems(items,(d,i) -> {
       if (i == 0) new AlertDialog.Builder(activity).setItems(themes,(dialog,n) -> {
         prefs.edit().putInt("theme",n).apply(); applyAppearance();
       }).show();
-      if (i == 1) {
+      if (i == 1) chooseColor();
+      if (i == 2) {
         prefs.edit().putBoolean("jetbrains",!prefs.getBoolean("jetbrains",false)).apply(); applyAppearance();
       }
-      if (i == 2) {
+      if (i == 3) {
         String[] sizes = new String[15];
         for (int n=0;n<sizes.length;n++) sizes[n] = Integer.toString(10+n);
         new AlertDialog.Builder(activity).setTitle("Font size").setItems(sizes,(dialog,n) -> {
@@ -330,16 +436,106 @@ public final class DebianShell implements ModuleV1 {
         }).show();
       }
       if (i == 4) {
-        boolean visible = keypad.getVisibility() != View.VISIBLE;
-        prefs.edit().putBoolean("keypad",visible).apply();
-        keypad.setVisibility(visible ? View.VISIBLE : View.GONE);
+        prefs.edit().putBoolean("haptic", !prefs.getBoolean("haptic", false)).apply();
+        show("Haptic feedback " + (prefs.getBoolean("haptic", false) ? "on" : "off"));
       }
-      if (i == 3) {
+      if (i == 5) {
         boolean visible = tools.getVisibility() != View.VISIBLE;
         prefs.edit().putBoolean("tools",visible).apply();
         tools.setVisibility(visible ? View.VISIBLE : View.GONE);
+        refit();
+      }
+      if (i == 6) {
+        boolean visible = keypad.getVisibility() != View.VISIBLE;
+        prefs.edit().putBoolean("keypad",visible).apply();
+        keypad.setVisibility(visible ? View.VISIBLE : View.GONE);
+        refit();
+      }
+      if (i == 7) {
+        prefs.edit().remove("palette").apply();
+        applyAppearance();
+        show("Colours reset to " + themes[theme]);
       }
     }).show();
+  }
+
+  /** Pick one of the background/text/ANSI slots, then choose its colour. */
+  private void chooseColor() {
+    JSONObject custom = customPalette();
+    JSONObject base = themePalette(prefs.getInt("theme", 0));
+    String[] lines = new String[COLOR_SLOTS.length];
+    for (int slot = 0; slot < COLOR_SLOTS.length; slot++) {
+      String key = COLOR_SLOTS[slot][1];
+      lines[slot] = COLOR_SLOTS[slot][0] + " · "
+          + custom.optString(key, base.optString(key, "#ffffff")).toUpperCase(Locale.US);
+    }
+    new AlertDialog.Builder(activity)
+        .setTitle("Terminal colours")
+        .setItems(lines, (dialog, which) -> {
+          String key = COLOR_SLOTS[which][1];
+          int current = parseColor(custom.optString(key, base.optString(key, "#ffffff")));
+          pickColor(COLOR_SLOTS[which][0], current, color -> {
+            JSONObject next = customPalette();
+            try {
+              next.put(key, hex(color));
+            } catch (Exception ignored) {
+              return;
+            }
+            prefs.edit().putString("palette", next.toString()).apply();
+            applyAppearance();
+            show(COLOR_SLOTS[which][0] + " · " + hex(color));
+          });
+        })
+        .setNeutralButton("Reset all", (dialog, which) -> {
+          prefs.edit().remove("palette").apply();
+          applyAppearance();
+        })
+        .setNegativeButton("Close", null)
+        .show();
+  }
+
+  /** Compact full-spectrum HSV picker in a dialog. */
+  private void pickColor(String title, int current, ColorTarget target) {
+    Activity owner = activity;
+    if (owner == null) return;
+    LinearLayout box = new LinearLayout(owner);
+    box.setOrientation(LinearLayout.VERTICAL);
+    box.setPadding(dp(16), dp(8), dp(16), dp(2));
+
+    ColorPickerView picker = new ColorPickerView(owner);
+    picker.setColor(current);
+    box.addView(picker, new LinearLayout.LayoutParams(-1, dp(190)));
+
+    TextView preview = label("", 12, UiConfig.MODULE_TEXT);
+    preview.setSingleLine(true);
+    preview.setGravity(Gravity.CENTER);
+    box.addView(preview, new LinearLayout.LayoutParams(-1, -2));
+
+    final int[] chosen = {current};
+    preview.setText(hex(current).toUpperCase(Locale.US));
+    picker.setListener(color -> {
+      chosen[0] = color;
+      preview.setText(hex(color).toUpperCase(Locale.US));
+    });
+
+    new AlertDialog.Builder(owner)
+        .setTitle(title)
+        .setView(box)
+        .setNegativeButton("Cancel", null)
+        .setPositiveButton("Apply", (dialog, which) -> target.apply(chosen[0]))
+        .show();
+  }
+
+  private static String hex(int color) {
+    return String.format(Locale.US, "#%06x", color & 0xffffff);
+  }
+
+  private static int parseColor(String value) {
+    try {
+      return android.graphics.Color.parseColor(value);
+    } catch (Exception ignored) {
+      return 0xffffffff;
+    }
   }
 
   private View clipboardRow() {
@@ -494,6 +690,9 @@ public final class DebianShell implements ModuleV1 {
         android.content.res.ColorStateList.valueOf(kind == KEY_NORMAL ? 0x33000000 : 0x55ffffff),
         frame, null));
     key.setOnClickListener(view -> {
+      if (prefs != null && prefs.getBoolean("haptic", false)) {
+        view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+      }
       try {
         action.run();
       } catch (Throwable error) {
@@ -569,7 +768,8 @@ public final class DebianShell implements ModuleV1 {
     clearCtrl();
     Session session = active;
     if (session != null) recordCommand(session);
-    send(session, "\n");
+    // CR submits a line. LF would insert a newline inside TUI prompt boxes.
+    send(session, "\r");
   }
 
   private void sendKey(String code) {
@@ -582,9 +782,32 @@ public final class DebianShell implements ModuleV1 {
     String command = session.line.toString().trim();
     session.line.setLength(0);
     if (command.isEmpty()) return;
-    if (!session.history.isEmpty() && session.history.get(session.history.size() - 1).equals(command)) return;
-    session.history.add(command);
+    if (!history.isEmpty() && history.get(history.size() - 1).equals(command)) return;
+    history.add(command);
+    while (history.size() > 300) history.remove(0);
+    saveHistory();
     scheduleSave();
+  }
+
+  /** History lives in preferences so it survives tab closes, HALT and process restarts. */
+  private void saveHistory() {
+    if (prefs == null) return;
+    JSONArray commands = new JSONArray();
+    for (String command : history) commands.put(command);
+    prefs.edit().putString("history", commands.toString()).apply();
+  }
+
+  private void restoreHistory() {
+    if (prefs == null || !history.isEmpty()) return;
+    try {
+      JSONArray saved = new JSONArray(prefs.getString("history", "[]"));
+      for (int entry = 0; entry < saved.length(); entry++) {
+        String command = saved.optString(entry, "");
+        if (!command.isEmpty()) history.add(command);
+      }
+    } catch (Exception ignored) {
+      // A corrupt history entry starts an empty list instead of breaking the shell.
+    }
   }
 
   private int dp(int value) {
@@ -846,9 +1069,6 @@ public final class DebianShell implements ModuleV1 {
         synchronized (session.scrollback) {
           item.put("scrollback", session.scrollback.toString());
         }
-        JSONArray history = new JSONArray();
-        for (String command : session.history) history.put(command);
-        item.put("history", history);
         tabs.put(item);
       }
       state.put("tabs", tabs);
@@ -892,11 +1112,11 @@ public final class DebianShell implements ModuleV1 {
         String text = item.optString("scrollback", "");
         if (text.length() > maximum) text = text.substring(text.length() - maximum);
         session.scrollback.append(text);
-        JSONArray history = item.optJSONArray("history");
-        if (history != null) {
-          for (int entry = 0; entry < history.length(); entry++) {
-            String command = history.optString(entry, "");
-            if (!command.isEmpty()) session.history.add(command);
+        JSONArray legacy = item.optJSONArray("history");
+        if (legacy != null) {
+          for (int entry = 0; entry < legacy.length(); entry++) {
+            String command = legacy.optString(entry, "");
+            if (!command.isEmpty() && !history.contains(command)) history.add(command);
           }
         }
         session.cols = Math.max(2, Math.min(1000, item.optInt("cols", 80)));
@@ -1259,13 +1479,13 @@ public final class DebianShell implements ModuleV1 {
 
   private void showHistory() {
     Session session = active;
-    if (session == null || session.history.isEmpty()) {
-      show("No commands recorded in this tab");
+    if (session == null || history.isEmpty()) {
+      show("No commands recorded yet");
       return;
     }
-    String[] commands = session.history.toArray(new String[0]);
+    String[] commands = history.toArray(new String[0]);
     new AlertDialog.Builder(activity)
-        .setTitle("Tab " + session.number + " history")
+        .setTitle("Shell history · every tab")
         .setItems(commands, (dialog, index) -> {
           session.line.append(commands[index]);
           enter();
@@ -1436,7 +1656,6 @@ public final class DebianShell implements ModuleV1 {
     private final StringBuilder pending = new StringBuilder();
     private final StringBuilder scrollback = new StringBuilder();
     private final StringBuilder line = new StringBuilder();
-    private final List<String> history = new ArrayList<>();
     private final File ttyFile;
     private final Object resizeLock = new Object();
     private volatile int cols = 80, rows = 24;
