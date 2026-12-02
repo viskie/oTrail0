@@ -430,8 +430,8 @@ public final class DebianShell implements ModuleV1 {
         "Size · " + prefs.getInt("size", 13),
         "Haptic feedback · " + (prefs.getBoolean("haptic", false) ? "On" : "Off"),
         "Clipboard controls · " + (prefs.getBoolean("tools", true) ? "Shown" : "Hidden"),
-        "Shell keyboard · " + (prefs.getBoolean("keypad", true) ? "Shown" : "Hidden"),
-        "Reset custom colours"};
+        "Reset custom colours",
+        "Shell keyboard · " + (prefs.getBoolean("keypad", true) ? "Shown" : "Hidden")};
     new AlertDialog.Builder(activity).setTitle("Shell text · font and colours").setItems(items,(d,i) -> {
       if (i == 0) new AlertDialog.Builder(activity).setItems(themes,(dialog,n) -> {
         prefs.edit().putInt("theme",n).apply(); applyAppearance();
@@ -452,21 +452,37 @@ public final class DebianShell implements ModuleV1 {
         show("Haptic feedback " + (prefs.getBoolean("haptic", false) ? "on" : "off"));
       }
       if (i == 5) {
+        if (tools == null) return;
         boolean visible = tools.getVisibility() != View.VISIBLE;
         prefs.edit().putBoolean("tools",visible).apply();
         tools.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (tools.getLayoutParams() != null) {
+          tools.getLayoutParams().height = visible ? -2 : 0;
+          tools.requestLayout();
+        }
+        if (root != null) { root.requestLayout(); root.invalidate(); }
         refit();
       }
       if (i == 6) {
-        boolean visible = keypad.getVisibility() != View.VISIBLE;
-        prefs.edit().putBoolean("keypad",visible).apply();
-        keypad.setVisibility(visible ? View.VISIBLE : View.GONE);
-        refit();
-      }
-      if (i == 7) {
         prefs.edit().remove("palette").apply();
         applyAppearance();
         show("Colours reset to " + themes[theme]);
+      }
+      if (i == 7) {
+        if (keypad == null) return;
+        boolean visible = keypad.getVisibility() != View.VISIBLE;
+        prefs.edit().putBoolean("keypad",visible).apply();
+        keypad.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (keypad.getLayoutParams() != null) {
+          keypad.getLayoutParams().height = visible ? -2 : 0;
+          keypad.requestLayout();
+        }
+        if (root != null) { root.requestLayout(); root.invalidate(); }
+        if (terminal != null) terminal.requestLayout();
+        handler.postDelayed(this::refit, 60);
+        handler.postDelayed(this::refit, 180);
+        handler.postDelayed(this::refit, 400);
+        show("Shell keyboard " + (visible ? "shown" : "hidden"));
       }
     }).show();
   }
@@ -580,7 +596,7 @@ public final class DebianShell implements ModuleV1 {
     suggestionRow.setPadding(dp(2), dp(1), dp(2), dp(1));
     suggestionScroll.addView(suggestionRow, new HorizontalScrollView.LayoutParams(-2, -2));
     suggestionScroll.setVisibility(View.GONE);
-    panel.addView(suggestionScroll, new LinearLayout.LayoutParams(-1, dp(34)));
+    panel.addView(suggestionScroll, new LinearLayout.LayoutParams(-1, dp(24)));
 
     keyboardRows = new LinearLayout(activity);
     keyboardRows.setOrientation(LinearLayout.VERTICAL);
@@ -807,8 +823,9 @@ public final class DebianShell implements ModuleV1 {
     for (final String word : suggestions) {
       Button item = chip(word, () -> applySuggestion(word));
       item.setTextSize(10);
-      item.setTextColor(UiConfig.MODULE_TEXT);
-      LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(28));
+      item.setTextColor(0xff000000);
+      item.setBackgroundColor(0xffffffff);
+      LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(20));
       params.setMargins(dp(1), 0, dp(1), 0);
       suggestionRow.addView(item, params);
     }
