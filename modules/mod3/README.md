@@ -17,8 +17,9 @@ If GOD is missing, Debian Shell explains what to install instead of downloading 
 - Open the module for the full manager.
 - `+ TAB` starts another live PTY. Every tab keeps its own process, output, scroll position and command history.
 - Tap a tab to switch. Long-press a tab to close it.
-- `HIST` lists the shared command history; selecting an entry sends it again. Every command typed in any tab is recorded, and the history survives tab closes, HALT, REPAIR and app restarts.
-- The keypad rows are 11% taller than 2.1.5, and the terminal re-fits the remaining space above the keypad whenever the rows are shown, hidden or the view resizes. Terminal output stays anchored while typing unless you scroll away from the bottom.
+- `HIST` lists the shared command history; selecting an entry inserts it at the shell cursor without submitting it, so it can be edited first. Every command typed in any tab is recorded, and the history survives tab closes, HALT, REPAIR and app restarts.
+- A **suggestion strip above the ESC row** filters the current partial word as you type. Suggestions come from words and commands previously typed in the shell, learned next-word pairs, a built-in English/shell word list and an optional `dictionary.txt` in the module data directory. Tap a suggestion to complete the word (or insert the next word after a space) without submitting the line. Nothing leaves the phone.
+- Keys fire on finger-down rather than on release, Backspace auto-repeats while held, and keypad haptics are on by default; all can be turned off under **TEXT**. The keypad rows are 11% taller than 2.1.5, and the terminal re-fits the remaining space above the keypad whenever the rows are shown, hidden or the view resizes.
 - The clipboard row collapses to the height of its text when shown, saving vertical space for the terminal.
 - Tabs, PTYs and scrollback survive rotation, returning to the map/extensions and normal backgrounding. Reopening the manager restores the same sessions. If Android kills the module process, the last tab snapshot is restored on next open and each tab starts a fresh shell.
 
@@ -51,4 +52,4 @@ Shell, session and terminal failures are reported to the **LOGGER** module (`mod
 
 ## Compatibility
 
-Debian Shell 2.1.6 requires host oTraiL 0.4.38 (61) or newer and GOD 4.2.0. It uses the host's packaged PRoot binaries. Shells share the app UID; the fake Debian root is not Android root.
+Debian Shell 2.1.8 requires host oTraiL 0.4.38 (61) or newer and GOD 4.2.0. It uses the host's packaged PRoot binaries. Shells share the app UID; the fake Debian root is not Android root.

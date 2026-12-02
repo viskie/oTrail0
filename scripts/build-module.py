@@ -2,7 +2,7 @@
 """Compile a separate module and append its version to the signed catalog, preserving old artifacts."""
 import argparse,base64,hashlib,json,os,pathlib,subprocess,tempfile,zipfile
 root=pathlib.Path(__file__).resolve().parents[1];releases=root/'modules/releases'
-p=argparse.ArgumentParser();p.add_argument('module',choices=['god','cam','bt','logger','reports','pop3','files','phone','sms','browser','opay']);p.add_argument('version');args=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('module',choices=['god','cam','bt','logger','reports','pop3','files','phone','sms','browser','opay','docs']);p.add_argument('version');args=p.parse_args()
 sdk=pathlib.Path(os.environ['ANDROID_HOME']);java=pathlib.Path(os.environ['JAVA_HOME']);classes=root/'app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes'
 modules={'god':('GOD','mod1','in.otrail.extensions.mod1.SourceStudio',23,35),
          'cam':('CAM','mod2','in.otrail.extensions.cam.CameraModule',24,30),
@@ -14,7 +14,8 @@ modules={'god':('GOD','mod1','in.otrail.extensions.mod1.SourceStudio',23,35),
          'phone':('PHONE','mod9','in.otrail.extensions.phone.PhoneModule',63,30),
          'sms':('SMS','mod10','in.otrail.extensions.sms.SmsModule',63,30),
          'browser':('BROWSER','mod11','in.otrail.extensions.browser.BrowserModule',53,30),
-         'opay':('UPI-Pe','mod12','in.otrail.extensions.opay.OpayModule',64,30)}
+         'opay':('UPI-Pe','mod12','in.otrail.extensions.opay.OpayModule',64,30),
+         'docs':('DOCS','mod13','in.otrail.extensions.docs.DocsModule',65,30)}
 name,mid,entry,min_app,min_sdk=modules[args.module]
 # Vendored pure-Java libraries (for example the ZXing QR codec) are linked into the
 # module DEX because a downloaded module cannot rely on host-only classes.
@@ -44,7 +45,7 @@ subprocess.run(['openssl','dgst','-sha256','-verify',str(pub),'-signature',str(s
 catalog=json.loads(payload)
 notes={'god':'Three-column landscape controls; existing GOD settings, drafts, sources and toolchains retained.',
        'cam':'Camera2 photo capture, geotags/time/stop metadata, photo index, stop albums and configurable public photo folder. Controls follow camera capabilities.',
-       'bt':'Integrated Bluetooth HID remote with in-app scan, pairing, connection, error reporting, text/key input, trackpad and media keys. No companion APK is bundled or installed.',
+       'bt':'Integrated Bluetooth HID remote with in-app scan, pairing, connection, error reporting, text/key input, trackpad and media keys. Offline autocomplete strip, nine adaptive punctuation slots, touch-down keys and repeating Backspace. No companion APK is bundled or installed.',
        'logger':'Host-observed module lifecycle, task and crash log with searchable UI, error filter and text export.',
        'reports':'Interactive daily, weekly, monthly and custom trail reports with distance cards, a tappable activity chart and derived insights from recorded GPS data.',
        'pop3':'Multi-mailbox POP3 client with an offline inbox per account, encrypted transport and automatic sync whenever the module opens.',
@@ -52,7 +53,8 @@ notes={'god':'Three-column landscape controls; existing GOD settings, drafts, so
        'phone':'Car-style large-touch dialer with keypad, contacts, call history and in-module call, contacts and call-log permissions.',
        'sms':'Car-style SMS inbox, conversation threads and compose/reply with in-module read, send and contacts permissions.',
        'browser':'WebView browser with a collapsible top 40% developer panel: console, network timings, JavaScript evaluation and page info.',
-       'opay':'Screenshots enabled in UPI-Pe. The payment form identifies names supplied by scanned QRs.'}[args.module]
+       'opay':'Screenshots enabled in UPI-Pe. The payment form identifies names supplied by scanned QRs.',
+       'docs':'Offline DOCX and source editor with bold/italic/underline, headings, bullets, alignment, syntax highlighting, undo/redo, find and replace, and recent files.'}[args.module]
 release=dict(manifest,url='https://raw.githubusercontent.com/viskie/oTrail0/main/modules/releases/'+output.name,sha256=hashlib.sha256(output.read_bytes()).hexdigest(),sizeBytes=output.stat().st_size,notes=notes)
 if args.module=='god':
  previous=next(item for item in catalog['versions'] if item['id']=='mod1');release.update(installSalt=previous['installSalt'],installHash=previous['installHash'])

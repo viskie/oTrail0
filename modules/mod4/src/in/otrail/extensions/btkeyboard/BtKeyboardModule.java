@@ -4,13 +4,17 @@ import android.Manifest;
 import android.app.Activity;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -22,12 +26,17 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import in.otrail.UiConfig;
 import in.otrail.modules.ModuleV1;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /**
  * In-app Bluetooth HID remote. It replaces the old companion APK and runs the
@@ -63,6 +72,16 @@ public final class BtKeyboardModule implements ModuleV1 {
   private boolean altOn;
   private boolean shiftOn;
   private boolean capsOn;
+  private WordPredictor predictor;
+  private LinearLayout suggestionRow;
+  private HorizontalScrollView suggestionScroll;
+  private final StringBuilder typedLine = new StringBuilder();
+  private Runnable repeatTask;
+  private final Handler keyHandler = new Handler(Looper.getMainLooper());
+  private static final String[] SPECIAL_DEFAULTS = {"-", "=", "[", "]", ";", "'", ",", ".", "/"};
+  private final String[] specials = SPECIAL_DEFAULTS.clone();
+  private final int[] specialUsage = new int[128];
+  private int specialTyped;
 
   @Override
   public String id() {
@@ -73,6 +92,8 @@ public final class BtKeyboardModule implements ModuleV1 {
   public View create(Activity activity, Host host) {
     this.activity = activity;
     this.host = host;
+    predictor = new WordPredictor(host.privateDirectory());
+    loadAdaptive();
     activity.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
     controller = new BluetoothHidController(activity, new BluetoothHidController.Listener() {
       @Override
@@ -309,6 +330,15 @@ public final class BtKeyboardModule implements ModuleV1 {
     trackpadRow.addView(trackpad, new LinearLayout.LayoutParams(0, -1, 3));
     parent.addView(trackpadRow, new LinearLayout.LayoutParams(-1, dp(64), 1));
 
+    suggestionScroll = new HorizontalScrollView(activity);
+    suggestionScroll.setHorizontalScrollBarEnabled(false);
+    suggestionRow = new LinearLayout(activity);
+    suggestionRow.setOrientation(LinearLayout.HORIZONTAL);
+    suggestionRow.setPadding(dp(2), 0, dp(2), dp(2));
+    suggestionScroll.addView(suggestionRow, new HorizontalScrollView.LayoutParams(-2, -2));
+    suggestionScroll.setVisibility(View.GONE);
+    parent.addView(suggestionScroll, new LinearLayout.LayoutParams(-1, dp(34)));
+
     LinearLayout keys = new LinearLayout(activity);
     keys.setOrientation(LinearLayout.VERTICAL);
     parent.addView(keys);
@@ -372,6 +402,9 @@ public final class BtKeyboardModule implements ModuleV1 {
       line.setPadding(0, dp(2), 0, dp(2));
       for (int col = 0; col < rows[row].length; col++) {
         String label = rows[row][col];
+        int adaptiveSlot = specialSlot(layer, row, col);
+        if (adaptiveSlot >= 0) label = specials[adaptiveSlot];
+        final String keyLabel = label;
         int usage = usages[row][col];
         float weight = label.equals("Space") ? 3.2f : 1f;
         if (label.equals("Tab") || label.equals("Caps") || label.equals("Shift")
@@ -379,11 +412,27 @@ public final class BtKeyboardModule implements ModuleV1 {
           weight = 1.35f;
         }
         Button key = cyberKey(label, usage, true);
-        if (label.equals("ABC") || label.equals("?123") || label.equals("Fn")) {
-          key.setOnClickListener(v -> addKeyboardRows(parent, label));
+        if (adaptiveSlot >= 0) {
+          final String value = label;
+          key.setOnClickListener(v -> {
+            BluetoothHidController.KeyStroke stroke =
+                BluetoothHidController.KeyStroke.forCharacter(value.charAt(0));
+            if (stroke == null) return;
+            controller.sendKeystroke(
+                (modifiers() & ~HidReportDescriptor.MOD_SHIFT) | stroke.modifier, stroke.usage);
+            typedLine.append(value.charAt(0));
+            updateSuggestions();
+          });
+        } else if (label.equals("ABC") || label.equals("?123") || label.equals("Fn")) {
+          key.setOnClickListener(v -> addKeyboardRows(parent, keyLabel));
         } else if ("?123".equals(layer) && row < 4 && usage == 0) {
           BluetoothHidController.KeyStroke stroke = BluetoothHidController.KeyStroke.forCharacter(label.charAt(0));
-          key.setOnClickListener(v -> controller.sendKeystroke((modifiers() & ~HidReportDescriptor.MOD_SHIFT) | stroke.modifier, stroke.usage));
+          key.setOnClickListener(v -> {
+            controller.sendKeystroke((modifiers() & ~HidReportDescriptor.MOD_SHIFT) | stroke.modifier, stroke.usage);
+            typedLine.append(keyLabel.charAt(0));
+            recordSpecial(keyLabel);
+            updateSuggestions();
+          });
         } else if (label.equals("Caps")) {
           key.setOnClickListener(v -> {
             capsOn = !capsOn;
@@ -411,8 +460,26 @@ public final class BtKeyboardModule implements ModuleV1 {
         } else if (label.equals("Win")) {
           key.setContentDescription("Windows Start menu");
           key.setOnClickListener(v -> controller.sendKeystroke(HidReportDescriptor.MOD_GUI, 0));
+        } else if (label.equals("⌫") || label.equals("BKSP")) {
+          key.setOnClickListener(v -> {
+            controller.sendKeystroke(modifiersForUsage(42), 42);
+            if (typedLine.length() > 0) typedLine.setLength(typedLine.length() - 1);
+            updateSuggestions();
+          });
         } else if (label.equals("Space")) {
-          key.setOnClickListener(v -> controller.sendKeystroke(modifiersForUsage(usage), 44));
+          key.setOnClickListener(v -> {
+            controller.sendKeystroke(modifiersForUsage(usage), 44);
+            typedLine.append(' ');
+            learnLastWord();
+            updateSuggestions();
+          });
+        } else if (label.equals("Enter")) {
+          key.setOnClickListener(v -> {
+            controller.sendKeystroke(modifiersForUsage(usage), 40);
+            if (predictor != null) predictor.learn(typedLine.toString());
+            typedLine.setLength(0);
+            updateSuggestions();
+          });
         } else if (usage == 0) {
           // Modifier-only key already handled above.
         } else {
@@ -420,6 +487,7 @@ public final class BtKeyboardModule implements ModuleV1 {
           key.setOnClickListener(v -> {
             int mods = modifiersForUsage(finalUsage);
             controller.sendKeystroke(mods, finalUsage);
+            trackKey(keyLabel, finalUsage, mods);
           });
         }
         styleCyberKey(key, (label.equals("Ctrl") && ctrlOn) || (label.equals("Alt") && altOn)
@@ -434,6 +502,125 @@ public final class BtKeyboardModule implements ModuleV1 {
 
   private int modifiersForUsage(int usage) {
     return modifiers();
+  }
+
+  // ---------------------------------------------------------------- adaptive specials
+
+  /** Row/column positions of the nine punctuation keys on the primary letter layout. */
+  private int specialSlot(String layer, int row, int col) {
+    if (!"ABC".equals(layer)) return -1;
+    if (row == 0 && col == 12) return 0; // -
+    if (row == 0 && col == 13) return 1; // =
+    if (row == 1 && col == 11) return 2; // [
+    if (row == 1 && col == 12) return 3; // ]
+    if (row == 2 && col == 10) return 4; // ;
+    if (row == 2 && col == 11) return 5; // '
+    if (row == 3 && col == 8) return 6;  // ,
+    if (row == 3 && col == 9) return 7;  // .
+    if (row == 3 && col == 10) return 8; // /
+    return -1;
+  }
+
+  /** Remember how often each punctuation key was used on the alternate layout. */
+  private void recordSpecial(String value) {
+    if (!isSpecial(value)) return;
+    char character = value.charAt(0);
+    if (specialUsage[character] < 999999) specialUsage[character]++;
+    if (++specialTyped >= 5) {
+      specialTyped = 0;
+      adaptSpecials();
+    }
+  }
+
+  /**
+   * Fill the nine fixed slots with the most-used alternate-layout characters.
+   * Existing characters keep their slot; a newcomer only replaces the slot whose
+   * current character is used least. Nothing is reordered or shifted sideways.
+   */
+  private void adaptSpecials() {
+    List<Character> ranked = new ArrayList<>();
+    for (int code = 33; code < 127; code++) {
+      char character = (char) code;
+      if (specialUsage[code] < 2 || Character.isLetterOrDigit(character)) continue;
+      ranked.add(character);
+    }
+    Collections.sort(ranked, (left, right) ->
+        Integer.compare(specialUsage[right], specialUsage[left]) != 0
+            ? Integer.compare(specialUsage[right], specialUsage[left])
+            : Character.compare(left, right));
+    for (char candidate : ranked) {
+      if (containsSpecial(candidate)) continue;
+      int slot = leastUsedSlot();
+      if (slot < 0 || specialUsage[candidate] <= specialUsage[specials[slot].charAt(0)]) continue;
+      specials[slot] = String.valueOf(candidate);
+    }
+    saveAdaptive();
+  }
+
+  private int leastUsedSlot() {
+    int best = -1;
+    int bestUsage = Integer.MAX_VALUE;
+    for (int index = 0; index < specials.length; index++) {
+      int usage = specialUsage[specials[index].charAt(0)];
+      if (usage < bestUsage) {
+        bestUsage = usage;
+        best = index;
+      }
+    }
+    return best;
+  }
+
+  private boolean containsSpecial(char character) {
+    for (String special : specials) {
+      if (special.charAt(0) == character) return true;
+    }
+    return false;
+  }
+
+  private static boolean isSpecial(String value) {
+    if (value == null || value.length() != 1) return false;
+    char character = value.charAt(0);
+    return character > 32 && character < 127 && !Character.isLetterOrDigit(character);
+  }
+
+  private void loadAdaptive() {
+    try {
+      SharedPreferences prefs = prefs();
+      JSONObject usage = new JSONObject(prefs.getString("specialUsage", "{}"));
+      java.util.Iterator<String> keys = usage.keys();
+      while (keys.hasNext()) {
+        String key = keys.next();
+        if (key.length() != 1) continue;
+        char character = key.charAt(0);
+        if (character < specialUsage.length) specialUsage[character] = usage.optInt(key);
+      }
+      JSONArray slots = new JSONArray(prefs.getString("specialSlots", "[]"));
+      for (int index = 0; index < specials.length && index < slots.length(); index++) {
+        String value = slots.optString(index, "");
+        if (isSpecial(value)) specials[index] = value;
+      }
+    } catch (Exception ignored) {
+      // A fresh install keeps the nine familiar defaults.
+    }
+  }
+
+  private void saveAdaptive() {
+    try {
+      JSONObject usage = new JSONObject();
+      for (int code = 33; code < specialUsage.length; code++) {
+        if (specialUsage[code] > 0) usage.put(String.valueOf((char) code), specialUsage[code]);
+      }
+      JSONArray slots = new JSONArray();
+      for (String special : specials) slots.put(special);
+      prefs().edit().putString("specialUsage", usage.toString())
+          .putString("specialSlots", slots.toString()).apply();
+    } catch (Exception ignored) {
+      // Losing adaptive statistics must never block typing.
+    }
+  }
+
+  private SharedPreferences prefs() {
+    return activity.getSharedPreferences("btkeyboard", Context.MODE_PRIVATE);
   }
 
   private Button cyberKey(String text, int usage, boolean keyboard) {
@@ -457,7 +644,106 @@ public final class BtKeyboardModule implements ModuleV1 {
     frame.setStroke(dp(1), 0xff2a3555);
     button.setBackground(frame);
     button.setTextColor(0xfff8fafc);
+    button.setOnClickListener(v -> {});
+    // Press on finger-down and repeat destructive keys. This removes the
+    // click-up latency that made the module keyboard feel slower than stock.
+    button.setOnTouchListener((view, event) -> {
+      int action = event.getActionMasked();
+      if (action == MotionEvent.ACTION_DOWN) {
+        view.setPressed(true);
+        view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+        view.performClick();
+        if ("⌫".equals(text) || "BKSP".equals(text)) startRepeat(view::performClick);
+        return true;
+      }
+      if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+        view.setPressed(false);
+        stopRepeat();
+        return true;
+      }
+      return true;
+    });
     return button;
+  }
+
+  private void startRepeat(Runnable action) {
+    stopRepeat();
+    repeatTask = () -> {
+      action.run();
+      keyHandler.postDelayed(repeatTask, 55);
+    };
+    keyHandler.postDelayed(repeatTask, 380);
+  }
+
+  private void stopRepeat() {
+    if (repeatTask != null) {
+      keyHandler.removeCallbacks(repeatTask);
+      repeatTask = null;
+    }
+  }
+
+  private void trackKey(String label, int usage, int mods) {
+    if (usage == 42) {
+      if (typedLine.length() > 0) typedLine.setLength(typedLine.length() - 1);
+    } else if (usage == 43) {
+      typedLine.append(' ');
+    } else if (usage == 41) {
+      // ESC does not add text.
+    } else if ((mods & (HidReportDescriptor.MOD_CTRL | HidReportDescriptor.MOD_ALT)) != 0) {
+      return;
+    } else if (label.length() == 1) {
+      typedLine.append(Character.toLowerCase(label.charAt(0)));
+    }
+    updateSuggestions();
+  }
+
+  private void learnLastWord() {
+    if (predictor == null) return;
+    String line = typedLine.toString();
+    int end = line.length();
+    while (end > 0 && Character.isWhitespace(line.charAt(end - 1))) end--;
+    int start = end;
+    while (start > 0 && !Character.isWhitespace(line.charAt(start - 1))) start--;
+    String word = line.substring(start, end).trim();
+    if (!word.isEmpty()) predictor.learnWord(word);
+  }
+
+  private void updateSuggestions() {
+    if (suggestionRow == null || suggestionScroll == null || predictor == null) return;
+    List<String> suggestions = predictor.suggest(typedLine.toString(), 8);
+    suggestionRow.removeAllViews();
+    if (suggestions.isEmpty()) {
+      suggestionScroll.setVisibility(View.GONE);
+      return;
+    }
+    suggestionScroll.setVisibility(View.VISIBLE);
+    for (final String word : suggestions) {
+      Button item = chip(word, () -> applySuggestion(word));
+      item.setTextSize(10);
+      item.setTextColor(UiConfig.MODULE_TEXT);
+      LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(28));
+      params.setMargins(dp(1), 0, dp(1), 0);
+      suggestionRow.addView(item, params);
+    }
+  }
+
+  private void applySuggestion(String word) {
+    if (controller == null || word == null || word.isEmpty()) return;
+    String prefix = WordPredictor.prefix(typedLine.toString());
+    if (prefix.isEmpty()) {
+      controller.sendText(word + " ");
+      typedLine.append(word).append(' ');
+      if (predictor != null) predictor.learnWord(word);
+    } else {
+      for (int index = 0; index < prefix.length(); index++) {
+        controller.sendKeystroke(0, 42);
+      }
+      typedLine.setLength(typedLine.length() - prefix.length());
+      controller.sendText(word);
+      typedLine.append(word);
+      if (predictor != null) predictor.learnWord(word);
+    }
+    updateSuggestions();
   }
 
   private Button cyberMedia(String text, int usage) {
@@ -551,7 +837,10 @@ public final class BtKeyboardModule implements ModuleV1 {
       return;
     }
     controller.sendText(value);
+    typedLine.append(value);
+    if (predictor != null) predictor.learn(value);
     textInput.setText("");
+    updateSuggestions();
     showStatus("Sending " + value.length() + " character(s)…", false);
   }
 
@@ -719,6 +1008,13 @@ public final class BtKeyboardModule implements ModuleV1 {
 
   @Override
   public void close() {
+    stopRepeat();
+    saveAdaptive();
+    if (predictor != null) predictor.save();
+    predictor = null;
+    suggestionRow = null;
+    suggestionScroll = null;
+    typedLine.setLength(0);
     if (controller != null) controller.close();
     controller = null;
     keyboardScreen = null;

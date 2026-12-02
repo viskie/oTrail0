@@ -26,4 +26,12 @@ On Android 11 and older the normal `BLUETOOTH` / `BLUETOOTH_ADMIN` declarations 
 4. Make the host discoverable and tap **SCAN**. Paired and discovered devices appear in one list; tapping a new device begins pairing, tapping a paired device connects.
 5. Errors from permission denial, Bluetooth being off, HID registration, discovery, pairing, connection and report writes are shown in the status area.
 
+## Fast typing and autocomplete
+
+- A **suggestion strip above the ESC row** filters the current partial word on every keystroke. It ranks words previously typed through the module, learned next-word pairs after a space, a built-in English word list, and an optional `dictionary.txt` placed in the module data directory. Tap a suggestion to replace the prefix (or insert the next word) without sending Enter.
+- Keys fire on touch-down rather than click-up, and Backspace auto-repeats while held.
+- `typeText` loads into the same vocabulary, so a full sentence sent from the text box also improves later suggestions.
+- **Nine adaptive punctuation slots** on the primary ABC layout (`- = [ ] ; ' , . /`) learn from characters typed on the `?123` layer. A more-used alternate character replaces only the least-used slot; existing characters keep their position, and the button order never shifts. The chosen slots are remembered across restarts. Every original character remains available on `?123`.
+- The index and adaptive slots are stored in the module's private directory/preferences and never uploaded.
+
 The phone is the HID peripheral. The other device is the host and must accept/confirm pairing and HID input.

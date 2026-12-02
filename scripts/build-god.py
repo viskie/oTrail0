@@ -277,12 +277,12 @@ def package(debian_only=False):
     debian_manifest = dict(
         id='mod3',
         name='Debian Shell',
-        version='2.1.7',
+        version='2.1.8',
         api=1,
         minApp=61,
         minSdk=35,
         entry='in.otrail.extensions.mod1.DebianShell')
-    debian_package = RELEASES / 'DEBIAN-2.1.7.oTrail0'
+    debian_package = RELEASES / 'DEBIAN-2.1.8.oTrail0'
     with zipfile.ZipFile(debian_package, 'w', zipfile.ZIP_DEFLATED) as out:
         out.write(code / 'classes.dex', 'classes.dex')
         out.writestr('module.json', json.dumps(debian_manifest))
@@ -315,7 +315,7 @@ def package(debian_only=False):
         sha256=sha(debian_package),
         sizeBytes=debian_package.stat().st_size,
         **verifier,
-        notes='Scrolling the shell no longer opens the selection bar: COPY appears only after a deliberate long press, and a drag that starts as a scroll keeps scrolling. Copy writes the real Android clipboard from both the selection bar and the keypad, COPY with nothing selected no longer dumps the whole scrollback, and paste keeps shared history accurate for multi-line text. Requires GOD 4.2.0 and host 0.4.38.')
+        notes='Selecting a command in HIST now inserts it at the shell cursor so it can be edited, instead of submitting an empty line. A suggestion strip above the ESC row filters personal words, previous commands, learned next-word grammar and an English dictionary while typing. Keys fire on touch-down, backspace auto-repeats, and keypad haptics default on for faster, more accurate typing. Requires GOD 4.2.0 and host 0.4.38.')
 
     versions = [debian_release] + ([] if debian_only else [god_release])
     chains = [] if debian_only else [metadata]

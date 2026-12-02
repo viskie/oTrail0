@@ -17,6 +17,7 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
@@ -67,6 +68,11 @@ public final class DebianShell implements ModuleV1 {
   private android.content.SharedPreferences prefs;
   private View tools, keypad;
   private TextView debugText;
+  private WordPredictor predictor;
+  private LinearLayout suggestionRow;
+  private HorizontalScrollView suggestionScroll;
+  private Runnable repeatTask;
+  private final Handler keyHandler = new Handler(Looper.getMainLooper());
 
 
   private final List<Session> sessions = new ArrayList<>();
@@ -95,6 +101,7 @@ public final class DebianShell implements ModuleV1 {
     this.activity = activity;
     this.host = host;
     this.closed = false;
+    predictor = new WordPredictor(host.privateDirectory());
     try {
       activity.getWindow().setSoftInputMode(
           WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
@@ -279,6 +286,7 @@ public final class DebianShell implements ModuleV1 {
             session.line.setLength(session.line.length() - 1);
           else if (!data.isEmpty() && data.charAt(0) >= ' ') session.line.append(data);
           send(session, data);
+          updateSuggestions();
           break;
         }
       });
@@ -564,6 +572,16 @@ public final class DebianShell implements ModuleV1 {
     background.setStroke(dp(1), UiConfig.MODULE_DIVIDER);
     panel.setBackground(background);
 
+    suggestionScroll = new HorizontalScrollView(activity);
+    suggestionScroll.setHorizontalScrollBarEnabled(false);
+    suggestionScroll.setFillViewport(false);
+    suggestionRow = new LinearLayout(activity);
+    suggestionRow.setOrientation(LinearLayout.HORIZONTAL);
+    suggestionRow.setPadding(dp(2), dp(1), dp(2), dp(1));
+    suggestionScroll.addView(suggestionRow, new HorizontalScrollView.LayoutParams(-2, -2));
+    suggestionScroll.setVisibility(View.GONE);
+    panel.addView(suggestionScroll, new LinearLayout.LayoutParams(-1, dp(34)));
+
     keyboardRows = new LinearLayout(activity);
     keyboardRows.setOrientation(LinearLayout.VERTICAL);
     panel.addView(keyboardRows, new LinearLayout.LayoutParams(-1, -2));
@@ -694,14 +712,36 @@ public final class DebianShell implements ModuleV1 {
         android.content.res.ColorStateList.valueOf(kind == KEY_NORMAL ? 0x33000000 : 0x55ffffff),
         frame, null));
     key.setOnClickListener(view -> {
-      if (prefs != null && prefs.getBoolean("haptic", false)) {
-        view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
-      }
       try {
         action.run();
       } catch (Throwable error) {
         debug("FAIL · key · " + error);
       }
+    });
+    // Fire on touch-down instead of waiting for the up event, and repeat the
+    // destructive keys, which is what makes typing feel like a stock keyboard.
+    key.setSoundEffectsEnabled(false);
+    key.setOnTouchListener((view, event) -> {
+      int eventAction = event.getActionMasked();
+      if (eventAction == MotionEvent.ACTION_DOWN) {
+        view.setPressed(true);
+        if (prefs != null && prefs.getBoolean("haptic", true)) {
+          view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+        }
+        try {
+          action.run();
+        } catch (Throwable error) {
+          debug("FAIL · key · " + error);
+        }
+        if ("⌫".equals(text)) startRepeat(action);
+        return true;
+      }
+      if (eventAction == MotionEvent.ACTION_UP || eventAction == MotionEvent.ACTION_CANCEL) {
+        view.setPressed(false);
+        stopRepeat();
+        return true;
+      }
+      return true;
     });
 
     LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, weight);
@@ -734,6 +774,7 @@ public final class DebianShell implements ModuleV1 {
     }
     if (active != null) active.line.append(text);
     send(active, text);
+    updateSuggestions();
   }
 
   private char control(char value) {
@@ -752,6 +793,47 @@ public final class DebianShell implements ModuleV1 {
     if (keyboardRows != null) keyboardRows.post(this::buildKeyboard);
   }
 
+  /** Filter learned vocabulary and next-word grammar for the current line. */
+  private void updateSuggestions() {
+    if (suggestionRow == null || suggestionScroll == null || predictor == null) return;
+    String line = active == null ? "" : active.line.toString();
+    List<String> suggestions = predictor.suggest(line, 8);
+    suggestionRow.removeAllViews();
+    if (suggestions.isEmpty()) {
+      suggestionScroll.setVisibility(View.GONE);
+      return;
+    }
+    suggestionScroll.setVisibility(View.VISIBLE);
+    for (final String word : suggestions) {
+      Button item = chip(word, () -> applySuggestion(word));
+      item.setTextSize(10);
+      item.setTextColor(UiConfig.MODULE_TEXT);
+      LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(28));
+      params.setMargins(dp(1), 0, dp(1), 0);
+      suggestionRow.addView(item, params);
+    }
+  }
+
+  /** Replace the partial word (or paste a next word) without submitting the line. */
+  private void applySuggestion(String word) {
+    Session session = active;
+    if (session == null || word == null || word.isEmpty()) return;
+    String prefix = WordPredictor.prefix(session.line.toString());
+    if (prefix.isEmpty()) {
+      String insert = word + " ";
+      session.line.append(insert);
+      send(session, insert);
+      predictor.learnWord(word);
+    } else {
+      for (int index = 0; index < prefix.length(); index++) send(session, "\u007f");
+      session.line.setLength(session.line.length() - prefix.length());
+      session.line.append(word);
+      send(session, word);
+      predictor.learnWord(word);
+    }
+    updateSuggestions();
+  }
+
   private void clearCtrl() {
     if (!ctrl) return;
     ctrl = false;
@@ -765,6 +847,23 @@ public final class DebianShell implements ModuleV1 {
       active.line.deleteCharAt(active.line.length() - 1);
     }
     send(active, "\u007f");
+    updateSuggestions();
+  }
+
+  private void startRepeat(Runnable action) {
+    stopRepeat();
+    repeatTask = () -> {
+      action.run();
+      keyHandler.postDelayed(repeatTask, 55);
+    };
+    keyHandler.postDelayed(repeatTask, 380);
+  }
+
+  private void stopRepeat() {
+    if (repeatTask != null) {
+      keyHandler.removeCallbacks(repeatTask);
+      repeatTask = null;
+    }
   }
 
   private void enter() {
@@ -774,6 +873,7 @@ public final class DebianShell implements ModuleV1 {
     if (session != null) recordCommand(session);
     // CR submits a line. LF would insert a newline inside TUI prompt boxes.
     send(session, "\r");
+    updateSuggestions();
   }
 
   private void sendKey(String code) {
@@ -786,6 +886,7 @@ public final class DebianShell implements ModuleV1 {
     String command = session.line.toString().trim();
     session.line.setLength(0);
     if (command.isEmpty()) return;
+    if (predictor != null) predictor.learn(command);
     if (!history.isEmpty() && history.get(history.size() - 1).equals(command)) return;
     history.add(command);
     while (history.size() > 300) history.remove(0);
@@ -1173,6 +1274,7 @@ public final class DebianShell implements ModuleV1 {
     js("select(" + session.number + ")");
     replay(session);
     buildTabs();
+    updateSuggestions();
     scheduleSave();
     if (terminalInput && terminal != null) js("focusTerminal(" + session.number + ")");
     else root.requestFocus();
@@ -1502,6 +1604,8 @@ public final class DebianShell implements ModuleV1 {
     }
     if (start < pasted.length()) session.line.append(pasted, start, pasted.length());
     send(session, pasted);
+    if (predictor != null) predictor.learn(pasted);
+    updateSuggestions();
     show("Pasted " + pasted.length() + " characters");
   }
 
@@ -1510,7 +1614,7 @@ public final class DebianShell implements ModuleV1 {
   }
 
   private void showHistory() {
-    Session session = active;
+    final Session session = active;
     if (session == null || history.isEmpty()) {
       show("No commands recorded yet");
       return;
@@ -1518,12 +1622,23 @@ public final class DebianShell implements ModuleV1 {
     String[] commands = history.toArray(new String[0]);
     new AlertDialog.Builder(activity)
         .setTitle("Shell history · every tab")
-        .setItems(commands, (dialog, index) -> {
-          session.line.append(commands[index]);
-          enter();
-        })
+        .setItems(commands, (dialog, index) -> insertHistory(session, commands[index]))
         .setNegativeButton("Close", null)
         .show();
+  }
+
+  /** Recall a command at the shell cursor without submitting it, so it can be edited. */
+  private void insertHistory(Session session, String command) {
+    if (session == null || command == null || command.isEmpty()) return;
+    String prefix = WordPredictor.prefix(session.line.toString());
+    if (!prefix.isEmpty()) {
+      for (int index = 0; index < prefix.length(); index++) send(session, "\u007f");
+      session.line.setLength(session.line.length() - prefix.length());
+    }
+    session.line.append(command);
+    send(session, command);
+    updateSuggestions();
+    show("History inserted · edit, then press Enter");
   }
 
   private void show(String message) {
@@ -1656,6 +1771,10 @@ public final class DebianShell implements ModuleV1 {
     status = null;
     tools = null;
     keypad = null;
+    suggestionRow = null;
+    suggestionScroll = null;
+    if (predictor != null) predictor.save();
+    predictor = null;
     debugText = null;
     activity = null;
     host = null;
@@ -1665,10 +1784,13 @@ public final class DebianShell implements ModuleV1 {
   @Override public void pause() {
     if (host != null && !sessions.isEmpty()) host.keepProcessAlive(true);
     if (!sessions.isEmpty()) saveState();
+    if (predictor != null) predictor.save();
   }
 
   @Override public void close() {
     closed = true;
+    stopRepeat();
+    if (predictor != null) predictor.save();
     handler.removeCallbacks(poll);
     closeSessions();
     io.shutdownNow();
