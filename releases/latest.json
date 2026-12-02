@@ -1,8 +1,8 @@
 {
-  "versionCode": 65,
-  "versionName": "0.4.42",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.4.42-debug.apk",
-  "sha256": "147fe305b3a0e172baea0f1f35f0b503c117655c18489b611b10dabd5ff901aa",
-  "sizeBytes": 42219459,
-  "notes": "Open two or three active modules in a fullscreen workspace. Drag dividers to resize panes. FILES 1.1.0 adds SFTP folder tabs and downloads."
+  "versionCode": 66,
+  "versionName": "0.4.43",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.4.43-debug.apk",
+  "sha256": "d75738f9c8feb1866f0219a7114cc287bb6c0349c6a6c01e4c13078cba1611c8",
+  "sizeBytes": 42239007,
+  "notes": "Workspace Back and divider fixes, configurable floating DOCS notes, and catalogue updates for BTKEYBOARD, BROWSER, FILES, PHONE and SMS."
 }

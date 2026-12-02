@@ -548,6 +548,16 @@ public final class FileManagerModule implements ModuleV1 {
     final int ticket = ++listing;
     actionsRow.setVisibility(View.VISIBLE);
     if (directory == null) return;
+    if (isPhonePath(directory) && needsAllFiles()) {
+      current = directory;
+      lastPaths.put(rootKey, directory);
+      renderList(new ArrayList<>(), directory);
+      new android.app.AlertDialog.Builder(activity).setTitle("Allow access to phone files?")
+          .setMessage("Enable All files access in Android settings to browse this folder.")
+          .setNegativeButton("Cancel", null)
+          .setPositiveButton("Settings", (dialog, which) -> requestAllFiles()).show();
+      return;
+    }
     if (!directory.exists()) {
       current = directory;
       lastPaths.put(rootKey, directory);

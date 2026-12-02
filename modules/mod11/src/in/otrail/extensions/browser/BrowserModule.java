@@ -51,6 +51,42 @@ public final class BrowserModule implements ModuleV1 {
   private TextView consoleText, networkText, infoText, status, jsResult, progressText;
   private EditText urlField, jsInput;
   private WebView web;
+  private final List<WebView> pages = new ArrayList<>();
+  private LinearLayout tabStrip;
+
+  private void newTab() {
+    WebView page = new WebView(activity);
+    configure(page);
+    pages.add(page);
+    switchTab(page);
+    page.loadUrl(HOME);
+  }
+
+  private void switchTab(WebView next) {
+    if (web != null) {
+      root.removeView(web);
+      web.onPause();
+    }
+    web = next;
+    root.addView(web, webParams(devVisible));
+    web.onResume();
+    clearDev();
+    urlField.setText(web.getUrl());
+    setStatus(web.getTitle(), GREEN);
+    tabStrip.removeAllViews();
+    for (int i = 0; i < pages.size(); i++) {
+      WebView page = pages.get(i);
+      tabStrip.addView(chip((page == web ? "● " : "") + "Tab " + (i + 1), () -> switchTab(page)));
+    }
+    tabStrip.addView(chip("+ Tab", this::newTab));
+    if (pages.size() > 1) tabStrip.addView(chip("Close tab", () -> {
+      WebView old = web;
+      int index = pages.indexOf(old);
+      pages.remove(old);
+      switchTab(pages.get(Math.min(index, pages.size() - 1)));
+      old.destroy();
+    }));
+  }
   private boolean devVisible = true;
   private String devTab = "console";
   private final List<String> consoleLines = new ArrayList<>();
@@ -71,14 +107,15 @@ public final class BrowserModule implements ModuleV1 {
     root.setPadding(dp(6), dp(5), dp(6), dp(5));
     root.addView(toolbar(), new LinearLayout.LayoutParams(-1, -2));
 
+    android.widget.HorizontalScrollView tabs = new android.widget.HorizontalScrollView(activity);
+    tabStrip = new LinearLayout(activity);
+    tabs.addView(tabStrip);
+    root.addView(tabs);
+    devVisible = activity.getSharedPreferences("browser", 0).getBoolean("devVisible", false);
     devPanel = buildDevPanel();
-    root.addView(devPanel, devParams(true));
-
-    web = new WebView(activity);
-    configure(web);
-    root.addView(web, webParams(true));
-
-    web.loadUrl(HOME);
+    root.addView(devPanel, devParams(devVisible));
+    devPanel.setVisibility(devVisible ? View.VISIBLE : View.GONE);
+    newTab();
     devTab("console");
     return root;
   }
@@ -97,16 +134,18 @@ public final class BrowserModule implements ModuleV1 {
   }
 
   @Override public void pause() {
-    if (web != null) web.onPause();
+    if (web != null) { web.onPause(); CookieManager.getInstance().flush(); }
     stopPolling();
   }
 
   @Override public void close() {
     stopPolling();
     if (web != null) {
-      web.stopLoading();
-      web.destroy();
+      CookieManager.getInstance().flush();
+      root.removeView(web);
       web = null;
+      for (WebView page : pages) { page.stopLoading(); page.destroy(); }
+      pages.clear();
     }
     activity = null;
     host = null;
@@ -235,6 +274,8 @@ public final class BrowserModule implements ModuleV1 {
 
   private void toggleDev() {
     devVisible = !devVisible;
+    activity.getSharedPreferences("browser", 0).edit().putBoolean("devVisible", devVisible).apply();
+    startPolling();
     devPanel.setVisibility(devVisible ? View.VISIBLE : View.GONE);
     devPanel.setLayoutParams(devParams(devVisible));
     web.setLayoutParams(webParams(devVisible));
@@ -292,13 +333,16 @@ public final class BrowserModule implements ModuleV1 {
       }
 
       @Override public void onPageStarted(WebView target, String url, android.graphics.Bitmap icon) {
+        if (target != web) return;
         urlField.setText(url);
         setStatus("Loading…", AMBER);
         if (devVisible) refreshNetwork();
       }
 
       @Override public void onPageFinished(WebView target, String url) {
+        if (target != web) return;
         urlField.setText(url);
+        CookieManager.getInstance().flush();
         setStatus(url, GREEN);
         collectNetwork();
         if (devTab.equals("info")) refreshInfo();
@@ -306,6 +350,7 @@ public final class BrowserModule implements ModuleV1 {
 
       @Override public void onReceivedError(WebView target, WebResourceRequest request,
           WebResourceError error) {
+        if (target != web) return;
         String detail = (request == null ? "" : request.getUrl() + " · ")
             + (error == null ? "unknown" : error.getDescription() + " (" + error.getErrorCode() + ")");
         devLog("console", "ERROR " + detail);
@@ -316,7 +361,7 @@ public final class BrowserModule implements ModuleV1 {
 
     view.setWebChromeClient(new WebChromeClient() {
       @Override public boolean onConsoleMessage(ConsoleMessage message) {
-        if (message == null) return false;
+        if (message == null || view != web) return false;
         String level = message.messageLevel() == null ? "LOG"
             : message.messageLevel().name();
         String where = message.sourceId() == null ? "" : message.sourceId()
@@ -326,6 +371,7 @@ public final class BrowserModule implements ModuleV1 {
       }
 
       @Override public void onProgressChanged(WebView target, int progress) {
+        if (target != web) return;
         progressText.setText(progress < 100 ? progress + "%" : "");
       }
 
@@ -389,12 +435,13 @@ public final class BrowserModule implements ModuleV1 {
 
   private void collectNetwork() {
     if (web == null) return;
-    web.evaluateJavascript("(function(){try{return JSON.stringify("
+    final WebView source = web;
+    source.evaluateJavascript("(function(){try{return JSON.stringify("
         + "performance.getEntriesByType('resource').map(function(e){return {n:e.name,"
         + "t:e.initiatorType,d:Math.round(e.duration),s:e.transferSize,"
         + "st:(e.responseStatus||0),ok:e.responseEnd>0};}));}catch(e){return '[]';}})()",
         value -> {
-          if (value == null) return;
+          if (source != web || value == null) return;
           try {
             String json = new JSONArray("[" + value + "]").getString(0);
             JSONArray entries = new JSONArray(json);
@@ -425,13 +472,14 @@ public final class BrowserModule implements ModuleV1 {
 
   private void refreshInfo() {
     if (web == null) return;
-    web.evaluateJavascript("(function(){try{return JSON.stringify({"
+    final WebView source = web;
+    source.evaluateJavascript("(function(){try{return JSON.stringify({"
         + "title:document.title,url:location.href,ua:navigator.userAgent,lang:navigator.language,"
         + "viewport:innerWidth+'x'+innerHeight,dpr:devicePixelRatio,"
         + "cookies:document.cookie.split(';').filter(function(v){return v.trim();}).length,"
         + "storage:(function(){try{return localStorage.length;}catch(e){return -1;}})()"
         + "});}catch(e){return '{}';}})()", value -> {
-      if (value == null) return;
+      if (source != web || value == null) return;
       try {
         String json = new JSONArray("[" + value + "]").getString(0);
         JSONObject info = new JSONObject(json);
@@ -459,7 +507,9 @@ public final class BrowserModule implements ModuleV1 {
     String script = "(function(){try{var r=eval(" + JSONObject.quote(code)
         + ");try{return JSON.stringify(r);}catch(e){return String(r);}}"
         + "catch(e){return 'ERROR: '+(e&&e.stack?e.stack:e);}})()";
-    web.evaluateJavascript(script, value -> {
+    final WebView source = web;
+    source.evaluateJavascript(script, value -> {
+      if (source != web) return;
       try {
         String result = new JSONArray("[" + value + "]").getString(0);
         jsResult.setText("> " + code + "\n" + result);

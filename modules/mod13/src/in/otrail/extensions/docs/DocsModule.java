@@ -148,6 +148,7 @@ public final class DocsModule implements ModuleV1 {
     window.addView(editorScreen, new FrameLayout.LayoutParams(-1, -1));
     editorScreen.setVisibility(View.GONE);
     loadRecents();
+    if(activity.getIntent().getBooleanExtra("quickNote",false))window.post(this::quickNote);
     return window;
   }
 
@@ -501,6 +502,25 @@ public final class DocsModule implements ModuleV1 {
     } catch (Exception error) {
       alert("No file picker", message(error), null);
     }
+  }
+
+  private void quickNote() {
+    if(activity==null)return;
+    List<Recent> saved=new ArrayList<>(recents);
+    String[] labels=new String[saved.size()+2];
+    labels[0]="New note";labels[1]="Open another file…";
+    for(int i=0;i<saved.size();i++)labels[i+2]=saved.get(i).name;
+    chooser("Quick note",labels,index->{
+      if(index==1){openFile();return;}
+      if(index>=2){Recent r=saved.get(index-2);load(Uri.parse(r.uri),r.name,r.mode,r.language);return;}
+      java.io.File directory=new java.io.File(host.privateDirectory(),"notes");
+      try{
+        if(!directory.isDirectory()&&!directory.mkdirs())throw new IOException("Cannot create notes folder");
+        java.io.File file=java.io.File.createTempFile("Note-"+new SimpleDateFormat("yyyyMMdd-HHmm",Locale.US).format(new Date())+"-", ".txt",directory);
+        enterEditor(Uri.fromFile(file),file.getName(),"code","PLAIN","");
+        input.requestFocus();
+      }catch(IOException ex){alert("Cannot create note",message(ex),null);}
+    });
   }
 
   private void newDocx() {

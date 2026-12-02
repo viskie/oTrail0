@@ -106,7 +106,7 @@ public final class PhoneModule implements ModuleV1 {
     Container.add(container, recentsScreen);
     root.addView(container, new LinearLayout.LayoutParams(-1, 0, 1f));
     selectTab(tab);
-    if (!missing().isEmpty()) showGrant(true);
+    if (!missing().isEmpty()) { showGrant(true); root.post(this::requestPhonePermissions); }
     return root;
   }
 
@@ -127,7 +127,7 @@ public final class PhoneModule implements ModuleV1 {
     if (request != requestCode) return;
     int denied = 0;
     for (int grant : grants) if (grant != PackageManager.PERMISSION_GRANTED) denied++;
-    if (denied == 0) {
+    if (missing().isEmpty()) {
       showGrant(false);
       setStatus("Phone access granted.", GREEN);
       refreshCurrent();
@@ -161,7 +161,7 @@ public final class PhoneModule implements ModuleV1 {
   private void requestPhonePermissions() {
     if (activity == null) return;
     try {
-      activity.requestPermissions(PERMISSIONS, requestCode);
+      activity.requestPermissions(missing().toArray(new String[0]), requestCode);
       setStatus("Allow phone, contacts and call history…", AMBER);
     } catch (Exception error) {
       hostLog("permission-failed", error);

@@ -11,6 +11,7 @@ public final class CrashReports extends Application {
   public void onCreate() {
     super.onCreate();
     ModuleLog.init(this);
+    registerActivityLifecycleCallbacks(new NotesOverlay());
     Thread.UncaughtExceptionHandler previous=Thread.getDefaultUncaughtExceptionHandler();
     Thread.setDefaultUncaughtExceptionHandler((thread,error)->{
       save(this,"Uncaught on "+thread.getName(),error);

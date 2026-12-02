@@ -144,7 +144,7 @@ public final class BtKeyboardModule implements ModuleV1 {
     container.addView(keyboardScreen, new android.widget.FrameLayout.LayoutParams(-1, -1));
 
     if (!permissionsGranted()) {
-      showStatus("Bluetooth access is not granted. Tap GRANT ACCESS to scan and connect.", true);
+      container.post(() -> { if (this.activity != null && !permissionsGranted()) requestAccess(); });
     } else {
       controller.start();
     }
@@ -284,6 +284,22 @@ public final class BtKeyboardModule implements ModuleV1 {
     return panel;
   }
 
+  private String currentLayer="ABC";
+  private void bulkText(){
+    EditText input=new EditText(activity);
+    input.setHint("Type or paste text"); input.setMinLines(2); input.setMaxLines(7);
+    android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(activity)
+        .setTitle("Send text to connected device").setView(input)
+        .setNegativeButton("Cancel",null).setPositiveButton("Send",null).create();
+    dialog.setOnShowListener(e->dialog.getButton(-1).setOnClickListener(v->{
+      if(controller==null||!controller.isConnected()){input.setError("Connect a device first");return;}
+      String value=input.getText().toString();
+      if(value.isEmpty()){input.setError("Enter text");return;}
+      controller.sendText(value); dialog.dismiss();
+    }));
+    dialog.show();
+  }
+
   private void addCyberKeyboard(LinearLayout parent) {
 
     parent.setPadding(dp(6), dp(4), dp(6), dp(4));
@@ -342,6 +358,24 @@ public final class BtKeyboardModule implements ModuleV1 {
     LinearLayout keys = new LinearLayout(activity);
     keys.setOrientation(LinearLayout.VERTICAL);
     parent.addView(keys);
+    Button bulk=cyberKey("Text…",0,false);bulk.setOnClickListener(v->bulkText());
+    topBar.addView(bulk,new LinearLayout.LayoutParams(dp(52),dp(32)));
+    Button files=cyberKey("Files",0,false);
+    files.setOnClickListener(v -> {
+      Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+          .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+      try { activity.startActivityForResult(pick, 7634); }
+      catch (android.content.ActivityNotFoundException e) { showStatus("No document picker installed", true); }
+    });
+    topBar.addView(files,new LinearLayout.LayoutParams(dp(48),dp(32)));
+    Button split=cyberKey("Split",0,false);
+    styleCyberKey(split,prefs().getBoolean("split",false));
+    split.setOnClickListener(v->{
+      boolean next=!prefs().getBoolean("split",false);
+      prefs().edit().putBoolean("split",next).apply();
+      styleCyberKey(split,next);addKeyboardRows(keys,currentLayer);
+    });
+    topBar.addView(split,new LinearLayout.LayoutParams(dp(50),dp(32)));
     addKeyboardRows(keys, "ABC");
 
     keyboardStatus = label("", 10, 0xffffff00);
@@ -360,6 +394,43 @@ public final class BtKeyboardModule implements ModuleV1 {
 
   private void addKeyboardRows(LinearLayout parent, String layer) {
     parent.removeAllViews();
+    currentLayer=layer;
+    boolean split=prefs().getBoolean("split",false);
+    LinearLayout[] halves=new LinearLayout[2];
+    if(split){
+      LinearLayout across=new LinearLayout(activity);
+      parent.addView(across,new LinearLayout.LayoutParams(-1,-2));
+      for(int side=0;side<2;side++){
+        final int hand=side;
+        android.widget.FrameLayout bounds=new android.widget.FrameLayout(activity);
+        across.addView(bounds,new LinearLayout.LayoutParams(0,dp(202),1));
+        LinearLayout half=new LinearLayout(activity);halves[side]=half;
+        half.setOrientation(LinearLayout.VERTICAL);
+        half.setBackground(panelBackground(UiConfig.MODULE_ACCENT));
+        android.widget.FrameLayout.LayoutParams hp=new android.widget.FrameLayout.LayoutParams(-1,-2);
+        hp.setMargins(dp(4),0,dp(12),0); bounds.addView(half,hp);
+        TextView grip=label("━",10,UiConfig.MODULE_ACCENT);
+        grip.setGravity(Gravity.CENTER);grip.setContentDescription(side==0?"Move left keyboard":"Move right keyboard");
+        half.addView(grip,new LinearLayout.LayoutParams(-1,dp(18)));
+        half.setTranslationX(dp(prefs().getInt("splitX"+side,0)));half.setTranslationY(dp(prefs().getInt("splitY"+side,0)));
+        grip.setOnTouchListener(new View.OnTouchListener(){
+          float x,y;
+          public boolean onTouch(View v,MotionEvent e){
+            if(e.getActionMasked()==MotionEvent.ACTION_DOWN){x=e.getRawX()-half.getTranslationX();y=e.getRawY()-half.getTranslationY();return true;}
+            if(e.getActionMasked()==MotionEvent.ACTION_MOVE){
+              half.setTranslationX(Math.max(-half.getLeft(),Math.min(bounds.getWidth()-half.getRight(),e.getRawX()-x)));
+              half.setTranslationY(Math.max(0,Math.min(bounds.getHeight()-half.getHeight(),e.getRawY()-y)));
+            }
+            if(e.getActionMasked()==MotionEvent.ACTION_UP){
+              float density=activity.getResources().getDisplayMetrics().density;
+              prefs().edit().putInt("splitX"+hand,Math.round(half.getTranslationX()/density))
+                  .putInt("splitY"+hand,Math.round(half.getTranslationY()/density)).apply();
+            }
+            return true;
+          }
+        });
+      }
+    }
     String[][] rows = new String[][] {
         {"Esc", "`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "⌫"},
         {"Tab", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]"},
@@ -400,6 +471,8 @@ public final class BtKeyboardModule implements ModuleV1 {
       LinearLayout line = new LinearLayout(activity);
       line.setGravity(Gravity.CENTER_VERTICAL);
       line.setPadding(0, dp(2), 0, dp(2));
+      LinearLayout rightLine = split ? new LinearLayout(activity) : line;
+      rightLine.setPadding(0,dp(2),0,dp(2));
       for (int col = 0; col < rows[row].length; col++) {
         String label = rows[row][col];
         int adaptiveSlot = specialSlot(layer, row, col);
@@ -494,9 +567,10 @@ public final class BtKeyboardModule implements ModuleV1 {
             || (label.equals("Shift") && shiftOn) || (label.equals("Caps") && capsOn));
         LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, dp(30), weight);
         cell.setMargins(dp(1), 0, dp(1), 0);
-        line.addView(key, cell);
+        (split && col >= (rows[row].length+1)/2 ? rightLine : line).addView(key,cell);
       }
-      parent.addView(line, new LinearLayout.LayoutParams(-1, -2));
+      (split?halves[0]:parent).addView(line,new LinearLayout.LayoutParams(-1,-2));
+      if(split)halves[1].addView(rightLine,new LinearLayout.LayoutParams(-1,-2));
     }
   }
 
@@ -645,23 +719,29 @@ public final class BtKeyboardModule implements ModuleV1 {
     button.setBackground(frame);
     button.setTextColor(0xfff8fafc);
     button.setOnClickListener(v -> {});
-    // Press on finger-down and repeat destructive keys. This removes the
-    // click-up latency that made the module keyboard feel slower than stock.
-    button.setOnTouchListener((view, event) -> {
-      int action = event.getActionMasked();
-      if (action == MotionEvent.ACTION_DOWN) {
-        view.setPressed(true);
-        view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
-        view.performClick();
-        if ("⌫".equals(text) || "BKSP".equals(text)) startRepeat(view::performClick);
-        return true;
+    android.graphics.drawable.StateListDrawable highlight=new android.graphics.drawable.StateListDrawable();
+    android.graphics.drawable.GradientDrawable pressed=new android.graphics.drawable.GradientDrawable();
+    pressed.setColor(0x8844dbd3);pressed.setCornerRadius(dp(6));pressed.setStroke(dp(2),0xff90ffed);
+    highlight.addState(new int[]{android.R.attr.state_pressed},pressed);button.setForeground(highlight);
+    button.setOnTouchListener((view,event)->{
+      boolean delete="⌫".equals(text)||"BKSP".equals(text);
+      switch(event.getActionMasked()){
+        case MotionEvent.ACTION_DOWN:
+          view.setPressed(true);
+          view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+          if(delete){view.performClick();startRepeat(view::performClick);}
+          return true;
+        case MotionEvent.ACTION_MOVE:
+          boolean inside=event.getX()>=0&&event.getX()<view.getWidth()&&event.getY()>=0&&event.getY()<view.getHeight();
+          view.setPressed(inside);if(delete&&!inside)stopRepeat();return true;
+        case MotionEvent.ACTION_UP:
+          boolean commit=view.isPressed() && event.getX()>=0 && event.getX()<view.getWidth()
+              && event.getY()>=0 && event.getY()<view.getHeight();
+          view.setPressed(false);if(delete)stopRepeat();else if(commit)view.performClick();return true;
+        case MotionEvent.ACTION_CANCEL:
+          view.setPressed(false);if(delete)stopRepeat();return true;
+        default:return true;
       }
-      if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-        view.setPressed(false);
-        stopRepeat();
-        return true;
-      }
-      return true;
     });
     return button;
   }
@@ -868,6 +948,11 @@ public final class BtKeyboardModule implements ModuleV1 {
   }
 
   private void scan() {
+    if (Build.VERSION.SDK_INT <= 30 && activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+        != PackageManager.PERMISSION_GRANTED) {
+      activity.requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 7635);
+      return;
+    }
     if (controller.isScanning()) {
       controller.stopDiscovery("Scan stopped.");
       refreshState();
@@ -935,11 +1020,17 @@ public final class BtKeyboardModule implements ModuleV1 {
     return activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
             == PackageManager.PERMISSION_GRANTED
         && activity.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN)
-            == PackageManager.PERMISSION_GRANTED;
+            == PackageManager.PERMISSION_GRANTED
+        && activity.checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) == PackageManager.PERMISSION_GRANTED;
   }
 
   @Override
   public void permissionResult(int request, String[] permissions, int[] grants) {
+    if (request == 7635) {
+      if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) scan();
+      else showStatus("Location permission is required for Bluetooth discovery on Android 11.", true);
+      return;
+    }
     if (request != REQUEST_ACCESS) return;
     if (permissionsGranted()) {
       showStatus("Bluetooth access granted. Starting HID remote…", false);
@@ -952,7 +1043,9 @@ public final class BtKeyboardModule implements ModuleV1 {
     } else {
       pendingScan = false;
       showStatus("Bluetooth access denied. Tap GRANT ACCESS or open app settings.", true);
-      offerSettings();
+      if (!activity.shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT))
+        new android.app.AlertDialog.Builder(activity).setMessage("Allow Nearby devices in Android app settings?")
+            .setNegativeButton("Cancel", null).setPositiveButton("Settings", (d,w) -> offerSettings()).show();
     }
   }
 
@@ -967,6 +1060,30 @@ public final class BtKeyboardModule implements ModuleV1 {
 
   @Override
   public void activityResult(int request, int result, Intent data) {
+    if (request == 7634) {
+      if (result != Activity.RESULT_OK || data == null) return;
+      java.util.ArrayList<android.net.Uri> files = new java.util.ArrayList<>();
+      if (data.getClipData() != null) {
+        for (int i = 0; i < data.getClipData().getItemCount(); i++) {
+          android.net.Uri uri = data.getClipData().getItemAt(i).getUri();
+          if (uri != null && "content".equals(uri.getScheme())) files.add(uri);
+        }
+      } else if (data.getData() != null && "content".equals(data.getData().getScheme())) files.add(data.getData());
+      if (files.isEmpty()) return;
+      boolean multiple = files.size() > 1;
+      Intent share = new Intent(multiple ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND);
+      String mime = multiple ? null : activity.getContentResolver().getType(files.get(0));
+      share.setType(mime == null ? "*/*" : mime);
+      if (multiple) share.putParcelableArrayListExtra(Intent.EXTRA_STREAM, files);
+      else share.putExtra(Intent.EXTRA_STREAM, files.get(0));
+      android.content.ClipData clip = android.content.ClipData.newRawUri("File", files.get(0));
+      for (int i = 1; i < files.size(); i++) clip.addItem(new android.content.ClipData.Item(files.get(i)));
+      share.setClipData(clip);
+      share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      try { activity.startActivity(Intent.createChooser(share, "Send files via Bluetooth or another app")); }
+      catch (android.content.ActivityNotFoundException e) { showStatus("No file sharing app installed", true); }
+      return;
+    }
     if (request != REQUEST_ENABLE) return;
     if (result == Activity.RESULT_OK) {
       showStatus("Bluetooth enabled. Refreshing devices…", false);

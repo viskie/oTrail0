@@ -19,6 +19,7 @@ public final class ModuleManagerActivity extends Activity {
     root.addView(button("← Back to settings",this::finish));root.addView(label("Extension modules",20));
     root.addView(label("Repository: viskie/oTrail0 · Signed catalog · API 1",12));
     root.addView(button("Refresh versions from GitHub",()->refresh(true)));
+    root.addView(button("Notes icon visibility",()->NotesOverlay.settings(this)));
     root.addView(button("Open module workspace",this::pickWorkspace));
     status=label("Loading installed modules…",12);root.addView(status);progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);root.addView(progress);
     ScrollView scroll=new ScrollView(this);cards=new LinearLayout(this);cards.setOrientation(LinearLayout.VERTICAL);scroll.addView(cards);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));

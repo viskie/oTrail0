@@ -56,7 +56,7 @@
         <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
         <activity android:name=".RemoteDesktopActivity" android:exported="false" android:screenOrientation="unspecified"/>
         <activity android:name=".ModuleManagerActivity" android:exported="false" android:process=":modules"/>
-        <activity android:name=".ModuleWorkspaceActivity" android:exported="false" android:process=":modules"
+        <activity android:name=".ModuleWorkspaceActivity" android:enableOnBackInvokedCallback="true" android:exported="false" android:process=":modules"
             android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation"/>
         <activity android:name=".ModuleActivity" android:exported="false" android:process=":modules"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|density|fontScale|locale|layoutDirection|uiMode"/>

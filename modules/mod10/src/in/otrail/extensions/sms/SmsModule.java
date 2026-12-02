@@ -117,7 +117,7 @@ public final class SmsModule implements ModuleV1 {
     container.addView(composeScreen, new FrameLayout.LayoutParams(-1, -1));
     root.addView(container, new LinearLayout.LayoutParams(-1, 0, 1f));
     selectTab("inbox");
-    if (!missing().isEmpty()) showGrant(true);
+    if (!missing().isEmpty()) { showGrant(true); root.post(this::requestSmsPermissions); }
     return root;
   }
 
@@ -134,7 +134,7 @@ public final class SmsModule implements ModuleV1 {
     if (request != REQUEST) return;
     int denied = 0;
     for (int grant : grants) if (grant != PackageManager.PERMISSION_GRANTED) denied++;
-    if (denied == 0) {
+    if (missing().isEmpty()) {
       showGrant(false);
       setStatus("SMS access granted.", GREEN);
       refreshCurrent();
@@ -168,7 +168,7 @@ public final class SmsModule implements ModuleV1 {
   private void requestSmsPermissions() {
     if (activity == null) return;
     try {
-      activity.requestPermissions(PERMISSIONS, REQUEST);
+      activity.requestPermissions(missing().toArray(new String[0]), REQUEST);
       setStatus("Allow messages, sending and contacts…", AMBER);
     } catch (Exception error) {
       hostLog("permission-failed", error);

@@ -194,7 +194,10 @@ public final class MainActivity extends Activity {
     return b;
   }
 
+  String notesScope(){return downloads?"downloads":"map";}
+
   private void base(String subtitle) {
+    NotesOverlay.refresh(this);
     root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
     root.setBackground(AppStyle.canvas());

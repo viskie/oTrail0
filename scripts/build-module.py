@@ -45,16 +45,16 @@ subprocess.run(['openssl','dgst','-sha256','-verify',str(pub),'-signature',str(s
 catalog=json.loads(payload)
 notes={'god':'Three-column landscape controls; existing GOD settings, drafts, sources and toolchains retained.',
        'cam':'Camera2 photo capture, geotags/time/stop metadata, photo index, stop albums and configurable public photo folder. Controls follow camera capabilities.',
-       'bt':'Integrated Bluetooth HID remote with in-app scan, pairing, connection, error reporting, text/key input, trackpad and media keys. Offline autocomplete strip, nine adaptive punctuation slots, touch-down keys and repeating Backspace. No companion APK is bundled or installed.',
+       'bt':'Split keyboard with draggable halves, haptic key feedback, bulk text through the existing HID queue, and single or multiple file sharing.',
        'logger':'Host-observed module lifecycle, task and crash log with searchable UI, error filter and text export.',
        'reports':'Interactive daily, weekly, monthly and custom trail reports with distance cards, a tappable activity chart and derived insights from recorded GPS data.',
        'pop3':'Multi-mailbox POP3 client with an offline inbox per account, encrypted transport and automatic sync whenever the module opens.',
-       'files':'Floating add button that stays on the right, with SFTP folders and multiple Google Drive accounts browsable together.',
-       'phone':'Car-style large-touch dialer with keypad, contacts, call history and in-module call, contacts and call-log permissions.',
-       'sms':'Car-style SMS inbox, conversation threads and compose/reply with in-module read, send and contacts permissions.',
-       'browser':'WebView browser with a collapsible top 40% developer panel: console, network timings, JavaScript evaluation and page info.',
+       'files':'Opening a phone folder without All files access now offers Android storage settings.',
+       'phone':'Requests missing dialer permissions when opened and refreshes after consent.',
+       'sms':'Requests missing messaging permissions when opened and refreshes after consent.',
+       'browser':'Independent browser tabs, remembered developer panel visibility, and disk flush for persistent site cookies.',
        'opay':'Screenshots enabled in UPI-Pe. The payment form identifies names supplied by scanned QRs.',
-       'docs':'Offline DOCX and source editor with bold/italic/underline, headings, bullets, alignment, syntax highlighting, undo/redo, find and replace, and recent files.'}[args.module]
+       'docs':'Create a quick note or open an existing document from the host floating notes shortcut.'}[args.module]
 release=dict(manifest,url='https://raw.githubusercontent.com/viskie/oTrail0/main/modules/releases/'+output.name,sha256=hashlib.sha256(output.read_bytes()).hexdigest(),sizeBytes=output.stat().st_size,notes=notes)
 if args.module=='god':
  previous=next(item for item in catalog['versions'] if item['id']=='mod1');release.update(installSalt=previous['installSalt'],installHash=previous['installHash'])

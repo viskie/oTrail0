@@ -35,7 +35,17 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
     }
     focused = state == null ? 0 : state.getInt("focused", 0);
     strip = new LinearLayout(this);
-    setContentView(strip);
+    LinearLayout workspace = new LinearLayout(this);
+    workspace.setOrientation(LinearLayout.VERTICAL);
+    workspace.addView(strip, new LinearLayout.LayoutParams(-1, 0, 1));
+    workspace.setOnApplyWindowInsetsListener((view, insets) -> {
+      android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.systemBars()
+          | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+      view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+      return WindowInsets.CONSUMED;
+    });
+    setContentView(workspace);
+    if (android.os.Build.VERSION.SDK_INT >= 33) registerWorkspaceBack();
     for (int i = 0; i < ids.length; i++) {
       LinearLayout pane = new LinearLayout(this);
       pane.setOrientation(LinearLayout.VERTICAL);
@@ -44,7 +54,16 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
       heading.setGravity(Gravity.CENTER_VERTICAL);
       final int index = i;
       heading.setOnClickListener(v -> focus(index));
-      pane.addView(heading, new LinearLayout.LayoutParams(-1,dp(28)));
+      LinearLayout caption = new LinearLayout(this);
+      if(i==0){
+        Button exit = new Button(this);
+        exit.setText("←"); exit.setPadding(0,0,0,0);
+        exit.setContentDescription("Return to modules"); exit.setOnClickListener(v->finish());
+        caption.addView(exit,new LinearLayout.LayoutParams(dp(40),-1));
+      }
+      heading.setOnLongClickListener(v->{java.util.Arrays.fill(weights,1f);layoutPanes();return true;});
+      caption.addView(heading,new LinearLayout.LayoutParams(0,-1,1));
+      pane.addView(caption, new LinearLayout.LayoutParams(-1,dp(32)));
       panes.add(pane); headings.add(heading); strip.addView(pane);
       Intent child = new Intent(this,ModuleActivity.class).putExtra("id",ids[i]);
       Window window = getLocalActivityManager().startActivity(ids[i],child);
@@ -54,12 +73,14 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
         View handle = new View(this);
         handle.setBackgroundColor(0xff287b84);
         handle.setContentDescription("Resize " + names[i] + " and " + names[i+1]);
-        handle.setOnTouchListener(new Divider(i));
+
         handles.add(handle); strip.addView(handle);
       }
     }
     layoutPanes(); focus(focused);
   }
+
+  String notesScope(){return ids==null?"workspace":ids[focused];}
 
   private boolean horizontal() {
     return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
@@ -74,13 +95,31 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
       handle.setLayoutParams(new LinearLayout.LayoutParams(h?dp(12):-1,h?-1:dp(12)));
   }
   private void focus(int index) {
+    boolean changed = focused != index;
     focused=index;
+    if (changed) NotesOverlay.refresh(this);
     for(int i=0;i<headings.size();i++){
       headings.get(i).setTextColor(i==index?0xff71fff2:Color.WHITE);
       headings.get(i).setBackgroundColor(i==index?0xff143238:0xff171c24);
     }
   }
+  private Divider drag;
   @Override public boolean dispatchTouchEvent(MotionEvent e) {
+    if(e.getActionMasked()==MotionEvent.ACTION_DOWN){
+      drag=null;
+      for(int i=0;i<handles.size();i++){
+        View h=handles.get(i);
+        android.graphics.Rect hit=new android.graphics.Rect();
+        if(!h.getGlobalVisibleRect(hit))continue;
+        hit.inset(horizontal()?-dp(12):0,horizontal()?0:-dp(12));
+        if(hit.contains((int)e.getRawX(),(int)e.getRawY())){drag=new Divider(i);break;}
+      }
+    }
+    if(drag!=null){
+      boolean handled=drag.onTouch(handles.get(drag.index),e);
+      if(e.getActionMasked()==MotionEvent.ACTION_UP||e.getActionMasked()==MotionEvent.ACTION_CANCEL)drag=null;
+      return handled;
+    }
     if(e.getActionMasked()==MotionEvent.ACTION_DOWN){
       android.graphics.Rect bounds = new android.graphics.Rect();
       for(int i=0;i<panes.size();i++) {
@@ -104,7 +143,11 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
           view.getParent().requestDisallowInterceptTouchEvent(true);
           return true;
         case MotionEvent.ACTION_MOVE:
-          PaneSizes.drag(weights,index,left,right,pos-start,dp(72)); layoutPanes(); return true;
+          PaneSizes.drag(weights,index,left,right,pos-start,dp(72)); for(int i=0;i<panes.size();i++){
+            LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)panes.get(i).getLayoutParams();
+            if(lp.weight!=weights[i]){lp.weight=weights[i];panes.get(i).setLayoutParams(lp);}
+          }
+          return true;
         case MotionEvent.ACTION_UP:
         case MotionEvent.ACTION_CANCEL:
           view.getParent().requestDisallowInterceptTouchEvent(false); return true;
@@ -113,6 +156,18 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
     }
   }
   @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);layoutPanes();}
+  @android.annotation.TargetApi(33)
+  private void registerWorkspaceBack() {
+    getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+        android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::onBackPressed);
+  }
+  @Override public boolean dispatchKeyEvent(KeyEvent event) {
+    if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+      if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) onBackPressed();
+      return true;
+    }
+    return super.dispatchKeyEvent(event);
+  }
   @Override public void onBackPressed(){
     Activity child=getLocalActivityManager().getActivity(ids[focused]);
     if(child instanceof ModuleActivity && ((ModuleActivity)child).consumeModuleBack())return;
@@ -125,7 +180,8 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
     super.onWindowFocusChanged(focus);
     if(focus && getWindow().getInsetsController()!=null){
       getWindow().getInsetsController().setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-      getWindow().getInsetsController().hide(WindowInsets.Type.systemBars());
+      getWindow().getInsetsController().hide(WindowInsets.Type.statusBars());
+      getWindow().getInsetsController().show(WindowInsets.Type.navigationBars());
     }
   }
 }

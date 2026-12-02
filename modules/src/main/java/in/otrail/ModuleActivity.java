@@ -17,6 +17,10 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
     try{
       String id=getIntent().getStringExtra("id"),version=store.active(id);
       for(SignedModuleCatalog.Release r:store.catalog(false))if(r.id().equals(id)&&r.version().equals(version))release=r;
+      if ("mod13".equals(id) && getIntent().getBooleanExtra("quickNote",false) && release==null) {
+        for(SignedModuleCatalog.Release r:store.catalog(false))
+          if(id.equals(r.id()) && store.installed(r)){release=r;break;}
+      }
       if(release==null)throw new IOException("Activate a module version first");
       log("open", "version " + release.version());
       if(retainedModule!=null&&id.equals(retainedId)&&version.equals(retainedVersion)){
@@ -32,7 +36,7 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
   private void failed(Throwable e){
     log("failure", e.getClass().getSimpleName() + ": " + e.getMessage());
     CrashReports.save(this,"Downloaded module",e);Toast.makeText(this,"Module stopped: "+e.getMessage(),Toast.LENGTH_LONG).show();
-    if(release!=null && getParent()==null){try{store.rollback(release.id());}catch(Exception ignored){store.deactivate(release.id());}}finish();
+    if(release!=null && getParent()==null && !getIntent().getBooleanExtra("quickNote",false)){try{store.rollback(release.id());}catch(Exception ignored){store.deactivate(release.id());}}finish();
   }
   private void photoAccess(){if(release==null||!release.id().equals("mod2"))throw new SecurityException("CAM photo capability required");}
   @Override public String photoContext(long time)throws Exception{photoAccess();try(TrailDb db=new TrailDb(this)){return PhotoIndex.context(db,time).toString();}}
