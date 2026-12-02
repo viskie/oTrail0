@@ -602,6 +602,7 @@ public final class DebianShell implements ModuleV1 {
     suggestionScroll.addView(suggestionRow, new HorizontalScrollView.LayoutParams(-2, -2));
     suggestionScroll.setVisibility(View.GONE);
     panel.addView(suggestionScroll, new LinearLayout.LayoutParams(-1, dp(24)));
+    panel.addView(clipboardRow(), new LinearLayout.LayoutParams(-1, dp(UiConfig.MODULE_KEY_HEIGHT_DP)));
 
     keyboardRows = new LinearLayout(activity);
     keyboardRows.setOrientation(LinearLayout.VERTICAL);
@@ -943,6 +944,7 @@ public final class DebianShell implements ModuleV1 {
 
   /** Replace the partial word (or paste a next word) without submitting the line. */
   private void applySuggestion(String word) {
+    terminalInput = false;
     Session session = active;
     if (session == null || word == null || word.isEmpty()) return;
     String prefix = WordPredictor.prefix(session.line.toString());
@@ -950,14 +952,17 @@ public final class DebianShell implements ModuleV1 {
       String insert = word + " ";
       session.line.append(insert);
       send(session, insert);
-      predictor.learnWord(word);
+      if (predictor != null) predictor.learnWord(word);
     } else {
-      for (int index = 0; index < prefix.length(); index++) send(session, "\u007f");
+      StringBuilder backspaces = new StringBuilder(prefix.length());
+      for (int index = 0; index < prefix.length(); index++) backspaces.append('\u007f');
+      send(session, backspaces.toString());
       session.line.setLength(session.line.length() - prefix.length());
       session.line.append(word);
       send(session, word);
-      predictor.learnWord(word);
+      if (predictor != null) predictor.learnWord(word);
     }
+    if (root != null) root.requestFocus();
     updateSuggestions();
   }
 
@@ -1759,7 +1764,9 @@ public final class DebianShell implements ModuleV1 {
     if (session == null || command == null || command.isEmpty()) return;
     String prefix = WordPredictor.prefix(session.line.toString());
     if (!prefix.isEmpty()) {
-      for (int index = 0; index < prefix.length(); index++) send(session, "\u007f");
+      StringBuilder backspaces = new StringBuilder(prefix.length());
+      for (int index = 0; index < prefix.length(); index++) backspaces.append('\u007f');
+      send(session, backspaces.toString());
       session.line.setLength(session.line.length() - prefix.length());
     }
     session.line.append(command);
