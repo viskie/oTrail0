@@ -54,6 +54,7 @@ public final class DebianShell implements ModuleV1 {
   private static final int KEY_ACTION = 2;
   private static final int KEY_ACTIVE = 3;
   private static final int KEYBOARD_ROW_HEIGHT_DP = 29;
+  private static final String[] SPECIAL_DEFAULTS = {"-", "=", "[", "]", ";", "/", "{", "}", "*"};
 
   private Activity activity;
   private Host host;
@@ -86,6 +87,9 @@ public final class DebianShell implements ModuleV1 {
   private boolean caps;
   private boolean symbols;
   private boolean ctrl;
+  private final int[] specialUsage = new int[128];
+  private final String[] specials = SPECIAL_DEFAULTS.clone();
+  private int specialTyped;
   private boolean closed;
   private boolean setupRequested;
   private boolean terminalInput;
@@ -193,6 +197,7 @@ public final class DebianShell implements ModuleV1 {
 
   private View terminalPanel() {
     prefs = activity.getSharedPreferences("debian-terminal", Context.MODE_PRIVATE);
+    loadSpecials();
     terminal = new android.webkit.WebView(activity) {
       @Override public android.view.inputmethod.InputConnection onCreateInputConnection(EditorInfo info) {
         android.view.inputmethod.InputConnection connection = super.onCreateInputConnection(info);
@@ -620,7 +625,7 @@ public final class DebianShell implements ModuleV1 {
       addLetterRow("qwertyuiop");
       addLetterRow("asdfghjkl");
       addShiftRow();
-      addTextRow("-=[];',./");
+      addSpecialRow();
       addBottomRow(false);
     }
   }
@@ -670,6 +675,14 @@ public final class DebianShell implements ModuleV1 {
     addKey(row, ",", 1, KEY_NORMAL, () -> typeText(","));
     addKey(row, ".", 1, KEY_NORMAL, () -> typeText("."));
     addKey(row, "?", 1, KEY_NORMAL, () -> typeText("?"));
+    addKeyboardRow(row);
+  }
+
+  private void addSpecialRow() {
+    LinearLayout row = newRow();
+    for (final String special : specials) {
+      addKey(row, special, 1, KEY_NORMAL, () -> typeText(special));
+    }
     addKeyboardRow(row);
   }
 
@@ -791,7 +804,103 @@ public final class DebianShell implements ModuleV1 {
     }
     if (active != null) active.line.append(text);
     send(active, text);
+    if (symbols && text.length() == 1 && isSpecial(text.charAt(0))) recordSpecial(text);
     updateSuggestions();
+  }
+
+  private boolean isPrimarySpecial(char value) {
+    return value == ',' || value == '.' || value == '?' || value == '\'';
+  }
+
+  private boolean isSpecial(char value) {
+    return value > 32 && value < 127 && !Character.isLetterOrDigit(value) && !isPrimarySpecial(value);
+  }
+
+  private void recordSpecial(String value) {
+    if (value == null || value.length() != 1) return;
+    char character = value.charAt(0);
+    if (!isSpecial(character)) return;
+    if (specialUsage[character] < 999999) specialUsage[character]++;
+    if (++specialTyped >= 5) {
+      specialTyped = 0;
+      adaptSpecials();
+    }
+  }
+
+  private void adaptSpecials() {
+    List<Character> ranked = new ArrayList<>();
+    for (int code = 33; code < 128; code++) {
+      char character = (char) code;
+      if (specialUsage[code] < 2 || Character.isLetterOrDigit(character) || isPrimarySpecial(character)) continue;
+      ranked.add(character);
+    }
+    java.util.Collections.sort(ranked, (left, right) ->
+        Integer.compare(specialUsage[right], specialUsage[left]) != 0
+            ? Integer.compare(specialUsage[right], specialUsage[left])
+            : Character.compare(left, right));
+    for (char candidate : ranked) {
+      if (containsSpecial(candidate)) continue;
+      int slot = leastUsedSlot();
+      if (slot < 0 || specialUsage[candidate] <= specialUsage[specials[slot].charAt(0)]) continue;
+      specials[slot] = String.valueOf(candidate);
+    }
+    saveSpecials();
+  }
+
+  private boolean containsSpecial(char character) {
+    for (String special : specials) {
+      if (special != null && !special.isEmpty() && special.charAt(0) == character) return true;
+    }
+    return false;
+  }
+
+  private int leastUsedSlot() {
+    int best = -1;
+    int bestUsage = Integer.MAX_VALUE;
+    for (int index = 0; index < specials.length; index++) {
+      char current = specials[index].charAt(0);
+      int usage = specialUsage[current];
+      if (usage < bestUsage) {
+        bestUsage = usage;
+        best = index;
+      }
+    }
+    return best;
+  }
+
+  private void loadSpecials() {
+    if (prefs == null) return;
+    try {
+      org.json.JSONObject usage = new org.json.JSONObject(prefs.getString("specialUsage", "{}"));
+      java.util.Iterator<String> keys = usage.keys();
+      while (keys.hasNext()) {
+        String key = keys.next();
+        if (key.length() != 1) continue;
+        char character = key.charAt(0);
+        if (character < specialUsage.length) specialUsage[character] = usage.optInt(key);
+      }
+      org.json.JSONArray slots = new org.json.JSONArray(prefs.getString("specialSlots", "[]"));
+      for (int index = 0; index < specials.length && index < slots.length(); index++) {
+        String value = slots.optString(index, "");
+        if (value.length() == 1 && isSpecial(value.charAt(0))) specials[index] = value;
+      }
+    } catch (Exception ignored) {
+    }
+  }
+
+  private void saveSpecials() {
+    if (prefs == null) return;
+    try {
+      org.json.JSONObject usage = new org.json.JSONObject();
+      for (int code = 33; code < specialUsage.length; code++) {
+        if (specialUsage[code] > 0) usage.put(String.valueOf((char) code), specialUsage[code]);
+      }
+      org.json.JSONArray slots = new org.json.JSONArray();
+      for (String special : specials) slots.put(special);
+      prefs.edit().putString("specialUsage", usage.toString())
+          .putString("specialSlots", slots.toString()).apply();
+    } catch (Exception ignored) {
+    }
   }
 
   private char control(char value) {
