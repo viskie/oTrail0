@@ -620,6 +620,7 @@ public final class DebianShell implements ModuleV1 {
       addLetterRow("qwertyuiop");
       addLetterRow("asdfghjkl");
       addShiftRow();
+      addTextRow("-=[];',./");
       addBottomRow(false);
     }
   }
