@@ -184,22 +184,38 @@ public final class PhoneModule implements ModuleV1 {
     hint.setGravity(Gravity.CENTER);
     screen.addView(hint);
 
-    GridLayout pad = new GridLayout(activity);
-    pad.setColumnCount(3);
-    pad.setPadding(0, dp(4), 0, 0);
     String[][] keys = {{"1", ""}, {"2", "ABC"}, {"3", "DEF"}, {"4", "GHI"}, {"5", "JKL"},
         {"6", "MNO"}, {"7", "PQRS"}, {"8", "TUV"}, {"9", "WXYZ"}, {"*", ""}, {"0", "+"},
         {"#", ""}};
-    for (String[] key : keys) {
-      Button keyButton = key(key[0], key[1]);
-      GridLayout.LayoutParams params = new GridLayout.LayoutParams();
-      params.width = 0;
-      params.height = dp(56);
-      params.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
-      params.setMargins(dp(2), dp(2), dp(2), dp(2));
-      pad.addView(keyButton, params);
+    LinearLayout pad = new LinearLayout(activity);
+    pad.setOrientation(LinearLayout.VERTICAL);
+    pad.setPadding(0, dp(4), 0, 0);
+    for (int row = 0; row < 4; row++) {
+      LinearLayout rowLayout = new LinearLayout(activity);
+      rowLayout.setOrientation(LinearLayout.HORIZONTAL);
+      for (int col = 0; col < 3; col++) {
+        Button keyButton = key(keys[row * 3 + col][0], keys[row * 3 + col][1]);
+        keyButton.setGravity(Gravity.CENTER);
+        rowLayout.addView(keyButton, new LinearLayout.LayoutParams(0, dp(56), 1f));
+      }
+      pad.addView(rowLayout, new LinearLayout.LayoutParams(-1, -2));
     }
     screen.addView(pad, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+    LinearLayout callControls = new LinearLayout(activity);
+    callControls.setOrientation(LinearLayout.HORIZONTAL);
+    callControls.setPadding(0, dp(4), 0, 0);
+    String[] controlLabels = {"SPEAKER", "MUTE", "HOLD", "END", "AUDIO"};
+    for (String label : controlLabels) {
+      Button control = chip(label, () -> setStatus(label + " needs default-dialer mode", AMBER));
+      control.setEnabled(false);
+      control.setAlpha(0.45f);
+      callControls.addView(control, weight(1));
+    }
+    screen.addView(callControls, new LinearLayout.LayoutParams(-1, dp(46)));
+    TextView controlHint = label("Call controls activate when oTraiL is the default dialer", 9, MUTED);
+    controlHint.setGravity(Gravity.CENTER);
+    screen.addView(controlHint, new LinearLayout.LayoutParams(-1, -2));
 
     LinearLayout actions = new LinearLayout(activity);
     actions.setPadding(0, dp(3), 0, 0);
