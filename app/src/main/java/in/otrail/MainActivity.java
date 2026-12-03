@@ -1063,8 +1063,9 @@ public final class MainActivity extends Activity {
                   .setNegativeButton("Cancel",null).show();
               });content.addView(noteButton);
             }
+            android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(content);
             android.app.AlertDialog.Builder info=new AppDialogs(this).setTitle(m.getTitle())
-                .setView(content)
+                .setView(scroll)
                 .setPositiveButton(UiConfig.text("close"), null);
             info.setNegativeButton("Navigate",(dialog,which)->confirmNavigation(new DestinationSearch.Result(m.getTitle(),new RoutePlan.Point(m.getPosition().getLatitude(),m.getPosition().getLongitude()))));
             if(new ModuleStore(this).enabled("mod2")&&finalStopId>0)info.setNeutralButton("Photos",(dialog,which)->openCam("gallery",finalStopId));
@@ -1407,7 +1408,8 @@ public final class MainActivity extends Activity {
                   .setPositiveButton("Save",(dialog,which)->{db.saveStopNote(s.id(),input.getText().toString());toast("Note saved");showStops();})
                   .setNegativeButton("Cancel",null).show();
               });content.addView(noteButton);
-              android.app.AlertDialog.Builder detail=new AppDialogs(this).setTitle(s.placeName()==null?UiConfig.text("stop")+s.id():s.placeName()).setView(content).setPositiveButton(UiConfig.text("close"),null);
+              android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(content);
+              android.app.AlertDialog.Builder detail=new AppDialogs(this).setTitle(s.placeName()==null?UiConfig.text("stop")+s.id():s.placeName()).setView(scroll).setPositiveButton(UiConfig.text("close"),null);
               detail.setNegativeButton("Navigate",(dialog,which)->confirmNavigation(new DestinationSearch.Result(s.placeName()==null?"Stop #"+s.id():s.placeName(),new RoutePlan.Point(s.lat(),s.lon()))));
               if(new ModuleStore(this).enabled("mod2"))detail.setNeutralButton("Photos",(dialog,which)->openCam("gallery",s.id()));
               detail.show();
