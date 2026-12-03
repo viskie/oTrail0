@@ -28,7 +28,10 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
       }else{
         releaseRetained(id);module=store.load(release);
       }
+      boolean sharedStyle = ModuleAppearance.applies(id);
+      if (sharedStyle) setTheme(R.style.ModuleTheme);
       View view=module.create(this,this);setContentView(view);
+      if (sharedStyle) ModuleAppearance.attach(view);
       log("create.complete", "");
       if(getParent()==null)addFloatingBack();
     }catch(Exception|LinkageError e){failed(e);}

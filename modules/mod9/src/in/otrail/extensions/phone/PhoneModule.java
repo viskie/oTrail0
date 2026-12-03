@@ -106,7 +106,16 @@ public final class PhoneModule implements ModuleV1 {
     Container.add(container, recentsScreen);
     root.addView(container, new LinearLayout.LayoutParams(-1, 0, 1f));
     selectTab(tab);
-    if (!missing().isEmpty()) { showGrant(true); root.post(this::requestPhonePermissions); }
+    showGrant(!missing().isEmpty());
+    root.post(() -> {
+      if (activity == null) return;
+      if (!activity.getPreferences(0).getBoolean("askedRoleDIALER", false)
+          || activity.getIntent().getBooleanExtra("activated", false)) {
+        activity.getIntent().removeExtra("activated");
+        activity.getPreferences(0).edit().putBoolean("askedRoleDIALER", true).apply();
+        requestRole();
+      } else requestRemaining();
+    });
     return root;
   }
 
@@ -140,12 +149,32 @@ public final class PhoneModule implements ModuleV1 {
 
   // ---------------------------------------------------------------- permissions
 
+  private void requestRemaining() {
+    if (activity != null && !missing().isEmpty()) requestPhonePermissions();
+  }
+
+  private void requestRole() {
+    android.app.role.RoleManager roles = activity.getSystemService(android.app.role.RoleManager.class);
+    String role = android.app.role.RoleManager.ROLE_DIALER;
+    if (roles != null && roles.isRoleAvailable(role) && !roles.isRoleHeld(role)) {
+      try { activity.startActivityForResult(roles.createRequestRoleIntent(role), 7061); return; }
+      catch (android.content.ActivityNotFoundException error) { hostLog("role-unavailable", error); }
+    }
+    requestRemaining();
+  }
+
+  @Override public void activityResult(int request, int result, Intent data) {
+    if (request == 7061) requestRemaining();
+  }
+
   private List<String> missing() {
     List<String> missing = new ArrayList<>();
     if (activity == null) return missing;
     for (String permission : PERMISSIONS)
       if (activity.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED)
         missing.add(permission);
+    if (android.os.Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS))
+      missing.add(Manifest.permission.POST_NOTIFICATIONS);
     return missing;
   }
 
@@ -205,17 +234,11 @@ public final class PhoneModule implements ModuleV1 {
     LinearLayout callControls = new LinearLayout(activity);
     callControls.setOrientation(LinearLayout.HORIZONTAL);
     callControls.setPadding(0, dp(4), 0, 0);
-    String[] controlLabels = {"SPEAKER", "MUTE", "HOLD", "END", "AUDIO"};
-    for (String label : controlLabels) {
-      Button control = chip(label, () -> setStatus(label + " needs default-dialer mode", AMBER));
-      control.setEnabled(false);
-      control.setAlpha(0.45f);
-      callControls.addView(control, weight(1));
-    }
+    callControls.addView(chip("Ongoing call controls", () -> {
+      Intent controls = new Intent().setClassName(activity, "in.otrail.CallScreen");
+      activity.startActivity(controls);
+    }), weight(1));
     screen.addView(callControls, new LinearLayout.LayoutParams(-1, dp(46)));
-    TextView controlHint = label("Call controls activate when oTraiL is the default dialer", 9, MUTED);
-    controlHint.setGravity(Gravity.CENTER);
-    screen.addView(controlHint, new LinearLayout.LayoutParams(-1, -2));
 
     LinearLayout actions = new LinearLayout(activity);
     actions.setPadding(0, dp(3), 0, 0);
@@ -304,6 +327,7 @@ public final class PhoneModule implements ModuleV1 {
     header.addView(tabRow);
 
     grantRow = new LinearLayout(activity);
+    header.addView(chip("Default Phone app", this::requestRole));
     Button grant = chip("ALLOW PHONE ACCESS", this::requestPhonePermissions);
     grant.setTextColor(0xff000000);
     grant.setBackground(panel(AMBER, AMBER, 8));
@@ -361,6 +385,12 @@ public final class PhoneModule implements ModuleV1 {
     }
     boolean direct = granted(Manifest.permission.CALL_PHONE);
     try {
+      android.app.role.RoleManager roles = activity.getSystemService(android.app.role.RoleManager.class);
+      if (roles != null && roles.isRoleHeld(android.app.role.RoleManager.ROLE_DIALER)) {
+        if (!direct) { requestPhonePermissions(); return; }
+        activity.getSystemService(android.telecom.TelecomManager.class).placeCall(Uri.fromParts("tel", target, null), new android.os.Bundle());
+        return;
+      }
       Intent intent = new Intent(direct ? Intent.ACTION_CALL : Intent.ACTION_DIAL,
           Uri.fromParts("tel", target, null));
       activity.startActivity(intent);

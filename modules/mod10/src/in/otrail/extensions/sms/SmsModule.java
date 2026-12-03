@@ -117,7 +117,16 @@ public final class SmsModule implements ModuleV1 {
     container.addView(composeScreen, new FrameLayout.LayoutParams(-1, -1));
     root.addView(container, new LinearLayout.LayoutParams(-1, 0, 1f));
     selectTab("inbox");
-    if (!missing().isEmpty()) { showGrant(true); root.post(this::requestSmsPermissions); }
+    showGrant(!missing().isEmpty());
+    root.post(() -> {
+      if (activity == null) return;
+      if (!activity.getPreferences(0).getBoolean("askedRoleSMS", false)
+          || activity.getIntent().getBooleanExtra("activated", false)) {
+        activity.getIntent().removeExtra("activated");
+        activity.getPreferences(0).edit().putBoolean("askedRoleSMS", true).apply();
+        requestRole();
+      } else requestRemaining();
+    });
     return root;
   }
 
@@ -147,12 +156,32 @@ public final class SmsModule implements ModuleV1 {
 
   // ---------------------------------------------------------------- permissions
 
+  private void requestRemaining() {
+    if (activity != null && !missing().isEmpty()) requestSmsPermissions();
+  }
+
+  private void requestRole() {
+    android.app.role.RoleManager roles = activity.getSystemService(android.app.role.RoleManager.class);
+    String role = android.app.role.RoleManager.ROLE_SMS;
+    if (roles != null && roles.isRoleAvailable(role) && !roles.isRoleHeld(role)) {
+      try { activity.startActivityForResult(roles.createRequestRoleIntent(role), 7061); return; }
+      catch (android.content.ActivityNotFoundException error) { hostLog("role-unavailable", error); }
+    }
+    requestRemaining();
+  }
+
+  @Override public void activityResult(int request, int result, Intent data) {
+    if (request == 7061) requestRemaining();
+  }
+
   private List<String> missing() {
     List<String> missing = new ArrayList<>();
     if (activity == null) return missing;
     for (String permission : PERMISSIONS)
       if (activity.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED)
         missing.add(permission);
+    if (android.os.Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS))
+      missing.add(Manifest.permission.POST_NOTIFICATIONS);
     return missing;
   }
 
@@ -206,6 +235,8 @@ public final class SmsModule implements ModuleV1 {
     header.addView(tabRow);
 
     grantRow = new LinearLayout(activity);
+    header.addView(chip("Multimedia inbox", () -> activity.startActivity(new Intent().setClassName(activity,"in.otrail.MmsInbox"))));
+    header.addView(chip("Default SMS app", this::requestRole));
     Button grant = chip("ALLOW SMS ACCESS", this::requestSmsPermissions);
     grant.setTextColor(0xff000000);
     grant.setBackground(panel(AMBER, AMBER, 8));
@@ -619,12 +650,9 @@ public final class SmsModule implements ModuleV1 {
       return false;
     }
     try {
-      SmsManager manager = SmsManager.getDefault();
-      ArrayList<String> parts = manager.divideMessage(body);
-      if (parts.size() > 1) manager.sendMultipartTextMessage(to, null, parts, null, null);
-      else manager.sendTextMessage(to, null, body, null, null);
-      setStatus("Sent to " + display(to), GREEN);
-      hostLog("sms-sent", "to " + to + " · " + body.length() + " chars");
+      in.otrail.TelephonyMessaging.send(activity,to,body);
+      setStatus("Queued for " + display(to), GREEN);
+      hostLog("sms-queued", body.length() + " chars");
       main.postDelayed(() -> {
         if (tab.equals("thread")) loadThread();
         else if (tab.equals("inbox")) loadInbox();

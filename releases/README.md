@@ -1,5 +1,10 @@
 # Installable builds
 
+## 0.4.44 — 2026-12-03
+
+PHONE and SMS 1.1.0 offer Android default-handler setup on activation and request missing notification permissions. The host handles incoming calls and messages. Shared dialog and button styling now covers Browser and other eligible module screens. Physical handset validation of role selection and carrier delivery is pending.
+
+
 ## 0.4.43 — 2026-12-02
 
 Workspace Back and divider fixes, configurable floating DOCS notes, and catalogue updates for BTKEYBOARD, BROWSER, FILES, PHONE and SMS.
