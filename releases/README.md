@@ -1,5 +1,9 @@
 # Installable builds
 
+## 0.4.45 — 2026-12-03
+
+Floating Notes icon is now draggable and remembers its position; tapping it opens a context note file in DOCS beside the current module. Debian Shell autocomplete and history insertion replace the typed prefix atomically. Map raster tile scaling is zoom-aware; satellite uses native pixels while offline vector rendering is unchanged.
+
 ## 0.4.44 — 2026-12-03
 
 PHONE and SMS 1.1.0 offer Android default-handler setup on activation and request missing notification permissions. The host handles incoming calls and messages. Shared dialog and button styling now covers Browser and other eligible module screens. Physical handset validation of role selection and carrier delivery is pending.

@@ -20,6 +20,7 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
   private String[] ids;
   private float[] weights;
   private int focused;
+  private String noteFile, noteContext;
   public ModuleWorkspaceActivity() { super(false); } // All visible children receive resume/pause.
 
   @Override public void onCreate(Bundle state) {
@@ -33,7 +34,9 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
     if (weights == null || weights.length != ids.length) {
       weights = new float[ids.length]; java.util.Arrays.fill(weights, 1f);
     }
-    focused = state == null ? 0 : state.getInt("focused", 0);
+    focused = state == null ? getIntent().getIntExtra("focus", 0) : state.getInt("focused", 0);
+    noteFile = getIntent().getStringExtra("noteFile");
+    noteContext = getIntent().getStringExtra("noteContext");
     strip = new LinearLayout(this);
     LinearLayout workspace = new LinearLayout(this);
     workspace.setOrientation(LinearLayout.VERTICAL);
@@ -66,6 +69,11 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
       pane.addView(caption, new LinearLayout.LayoutParams(-1,dp(32)));
       panes.add(pane); headings.add(heading); strip.addView(pane);
       Intent child = new Intent(this,ModuleActivity.class).putExtra("id",ids[i]);
+      if ("mod13".equals(ids[i]) && noteFile != null) {
+        child.putExtra("quickNote", true)
+            .putExtra("noteFile", noteFile)
+            .putExtra("noteContext", noteContext);
+      }
       Window window = getLocalActivityManager().startActivity(ids[i],child);
       if (window != null && !isFinishing())
         pane.addView(window.getDecorView(),new LinearLayout.LayoutParams(-1,0,1));

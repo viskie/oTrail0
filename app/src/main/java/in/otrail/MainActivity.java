@@ -68,6 +68,7 @@ public final class MainActivity extends Activity {
   private MapMenu mapMenu;
   private MapThemeButton mapThemeButton;
   private boolean darkMapMode;
+  private float tileScale = Float.NaN;
   private TextView lookupNotes;
   private CharSequence liveBubbleStatus;
   private ResonationsWidget resonations;
@@ -364,7 +365,7 @@ public final class MainActivity extends Activity {
     mapIconBar.post(()->mapIconBar.fullScroll(View.FOCUS_RIGHT));
     wtfNorth=new WtfNorthView(this);wtfNorth.setVisibility(wtfActive()?View.VISIBLE:View.GONE);
     FrameLayout.LayoutParams northPosition=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.BOTTOM|Gravity.START);northPosition.setMargins(dp(10),0,0,dp(10));mapFrame.addView(wtfNorth,northPosition);
-    map.addMapListener(new MapListener(){public boolean onScroll(ScrollEvent event){if(wtfActive()&&wtfTarget!=null&&!wtfRecentering){GeoPoint center=(GeoPoint)map.getMapCenter();if(Math.abs(center.getLatitude()-wtfTarget.getLatitude())>1e-7||Math.abs(center.getLongitude()-wtfTarget.getLongitude())>1e-7)wtfCenter();}return false;}public boolean onZoom(ZoomEvent event){map.post(()->{if(wtfActive())wtfCenter();publishLiveStatus();});return false;}});
+    map.addMapListener(new MapListener(){public boolean onScroll(ScrollEvent event){if(wtfActive()&&wtfTarget!=null&&!wtfRecentering){GeoPoint center=(GeoPoint)map.getMapCenter();if(Math.abs(center.getLatitude()-wtfTarget.getLatitude())>1e-7||Math.abs(center.getLongitude()-wtfTarget.getLongitude())>1e-7)wtfCenter();}return false;}public boolean onZoom(ZoomEvent event){map.post(()->{applyTileScaling();if(wtfActive())wtfCenter();publishLiveStatus();});return false;}});
     if(wtfActive()&&Float.isFinite(wtfCourse))map.setMapOrientation(WtfCamera.rotation(wtfCourse));
     liveBubble=new GpsBubble(this,map);mapFrame.addView(liveBubble,new FrameLayout.LayoutParams(dp(UiConfig.LIVE_BUBBLE_WIDTH_DP),-2));
     mapMenu=new MapMenu(this,history,this::trackerStatus,this::oldPlaces,this::showStops,this::history,this::showNavigationHistory,this::showReligiousDirectory,()->ModuleHost.settings(this),this::showDownloads,()->updates.show(),()->historicalTrails.show());mapFrame.addView(mapMenu,new FrameLayout.LayoutParams(-1,-1));
@@ -572,7 +573,8 @@ public final class MainActivity extends Activity {
             :new MapTileProviderBasic(this,source));
       }
       map.setTilesScaledToDpi(true);
-      map.setTilesScaleFactor(provider==2?1f:UiConfig.RASTER_TILE_SCALE);
+      tileScale = Float.NaN;
+      applyTileScaling();
       map.setUseDataConnection(!offlineOnly && provider != 2);
       map.getOverlays().removeIf(o -> o instanceof CopyrightOverlay);
       CopyrightOverlay attribution=new CopyrightOverlay(this);
@@ -584,6 +586,29 @@ public final class MainActivity extends Activity {
       toast(UiConfig.text("map_unavailable") + e.getMessage());
     }
 
+  }
+
+  /**
+   * Keep raster labels readable without upscaling already-large close-zoom tiles. Satellite
+   * imagery has no baked labels, so it always uses native pixels; vector tiles keep their own
+   * renderer scale. The palette, fonts and map content are unchanged.
+   */
+  private void applyTileScaling() {
+    if (map == null) return;
+    float scale;
+    if (provider == 1 || provider == 2) {
+      scale = 1f;
+    } else {
+      double zoom = map.getZoomLevelDouble();
+      scale = zoom >= UiConfig.RASTER_TILE_SCALE_CLOSE_ZOOM ? UiConfig.RASTER_TILE_SCALE_CLOSE
+          : zoom >= UiConfig.RASTER_TILE_SCALE_MID_ZOOM ? UiConfig.RASTER_TILE_SCALE_MID
+          : zoom >= UiConfig.RASTER_TILE_SCALE_FAR_ZOOM ? UiConfig.RASTER_TILE_SCALE_FAR
+          : UiConfig.RASTER_TILE_SCALE;
+    }
+    if (Float.isFinite(tileScale) && Math.abs(tileScale - scale) < .001f) return;
+    tileScale = scale;
+    map.setTilesScaleFactor(scale);
+    map.invalidate();
   }
 
   private void toggleMapTheme() {

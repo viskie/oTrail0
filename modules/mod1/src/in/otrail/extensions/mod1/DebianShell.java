@@ -954,12 +954,15 @@ public final class DebianShell implements ModuleV1 {
       send(session, insert);
       if (predictor != null) predictor.learnWord(word);
     } else {
-      StringBuilder backspaces = new StringBuilder(prefix.length());
-      for (int index = 0; index < prefix.length(); index++) backspaces.append('\u007f');
-      send(session, backspaces.toString());
+      // Replace the typed prefix atomically. Sending backspaces and the completion as one PTY
+      // write prevents another key or a queued write from landing between them and duplicating
+      // the visible prefix.
+      StringBuilder replacement = new StringBuilder(prefix.length() + word.length());
+      for (int index = 0; index < prefix.length(); index++) replacement.append('\u007f');
+      replacement.append(word);
       session.line.setLength(session.line.length() - prefix.length());
       session.line.append(word);
-      send(session, word);
+      send(session, replacement.toString());
       if (predictor != null) predictor.learnWord(word);
     }
     if (root != null) root.requestFocus();
@@ -1763,14 +1766,14 @@ public final class DebianShell implements ModuleV1 {
   private void insertHistory(Session session, String command) {
     if (session == null || command == null || command.isEmpty()) return;
     String prefix = WordPredictor.prefix(session.line.toString());
+    StringBuilder replacement = new StringBuilder(command.length() + prefix.length());
     if (!prefix.isEmpty()) {
-      StringBuilder backspaces = new StringBuilder(prefix.length());
-      for (int index = 0; index < prefix.length(); index++) backspaces.append('\u007f');
-      send(session, backspaces.toString());
+      for (int index = 0; index < prefix.length(); index++) replacement.append('\u007f');
       session.line.setLength(session.line.length() - prefix.length());
     }
+    replacement.append(command);
     session.line.append(command);
-    send(session, command);
+    send(session, replacement.toString());
     updateSuggestions();
     show("History inserted · edit, then press Enter");
   }

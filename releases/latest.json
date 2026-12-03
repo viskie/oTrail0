@@ -1,8 +1,8 @@
 {
-  "versionCode": 67,
-  "versionName": "0.4.44",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.4.44-debug.apk",
-  "sha256": "e979ef1cb40784b1b5f5fb838583f965d2b93084c271831cbd1ee7a22cbc7dd7",
-  "sizeBytes": 43257867,
-  "notes": "PHONE and SMS 1.1.0 offer Android default-handler setup on activation and request missing notification permissions. The host handles incoming calls and messages. Shared dialog and button styling now covers Browser and other eligible module screens."
+  "versionCode": 68,
+  "versionName": "0.4.45",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.4.45-debug.apk",
+  "sha256": "427d9ba9fe2a5f8e81a9f4f8a5110d85349058ce769100d3b64e06b09e73fb38",
+  "sizeBytes": 42444472,
+  "notes": "Floating Notes icon is now draggable and saves its position; tapping it opens a context note file in DOCS beside the current module. Debian Shell autocomplete and history insertion replace the typed prefix atomically. Map raster tile scaling is zoom-aware; satellite uses native pixels while offline vector rendering is unchanged. UiConfig gains zoom-aware raster scale tokens."
 }

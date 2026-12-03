@@ -107,6 +107,11 @@ public class UiConfig {
   public static final float WTF_DEFAULT_ZOOM=16f;
   // Raster providers bake labels into tiles; enlarge the entire tile for legibility.
   public static final float RASTER_TILE_SCALE=1.25f;
+  // At close zooms the baked labels are already large, so native tile pixels stay sharper.
+  public static final float RASTER_TILE_SCALE_FAR=1.16f, RASTER_TILE_SCALE_MID=1.08f,
+      RASTER_TILE_SCALE_CLOSE=1f;
+  public static final double RASTER_TILE_SCALE_FAR_ZOOM=12, RASTER_TILE_SCALE_MID_ZOOM=15,
+      RASTER_TILE_SCALE_CLOSE_ZOOM=17;
   public static final float OFFLINE_MAP_TEXT_SCALE=1f;
   public static final float ROAD_LABEL_MIN_SIZE=11f, ROAD_LABEL_MAX_SIZE=22f, ROAD_LABEL_SIZE_SCALE=1f;
   public static final float CITY_LABEL_FAR_FACTOR=.55f, CITY_LABEL_MID_FACTOR=.75f,

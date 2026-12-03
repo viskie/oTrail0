@@ -39,6 +39,7 @@ import android.widget.Toast;
 import in.otrail.modules.ModuleV1;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -97,6 +98,7 @@ public final class DocsModule implements ModuleV1 {
   private boolean dirty;
   private boolean loading;
   private boolean restoring;
+  private boolean openAtEnd;
   private boolean wrap = true;
   private String findText = "";
 
@@ -148,7 +150,14 @@ public final class DocsModule implements ModuleV1 {
     window.addView(editorScreen, new FrameLayout.LayoutParams(-1, -1));
     editorScreen.setVisibility(View.GONE);
     loadRecents();
-    if(activity.getIntent().getBooleanExtra("quickNote",false))window.post(this::quickNote);
+    String noteFile = activity.getIntent().getStringExtra("noteFile");
+    if (noteFile != null && !noteFile.isBlank()) {
+      File file = new File(noteFile);
+      openAtEnd = true;
+      window.post(() -> load(Uri.fromFile(file), file.getName(), "code", "MARKDOWN"));
+    } else if(activity.getIntent().getBooleanExtra("quickNote",false)) {
+      window.post(this::quickNote);
+    }
     return window;
   }
 
@@ -648,7 +657,8 @@ public final class DocsModule implements ModuleV1 {
     refreshFormatButtons();
     hideFind();
     show(editorScreen);
-    input.setSelection(0);
+    input.setSelection(openAtEnd ? input.getText().length() : 0);
+    openAtEnd = false;
     input.requestFocus();
     if ("code".equals(newMode)) scheduleHighlight(0);
     if (uriString != null) addRecent(uriString, displayName, newMode,
