@@ -1,8 +1,8 @@
 {
-  "versionCode": 68,
-  "versionName": "0.4.45",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.4.45-debug.apk",
-  "sha256": "427d9ba9fe2a5f8e81a9f4f8a5110d85349058ce769100d3b64e06b09e73fb38",
-  "sizeBytes": 42444472,
-  "notes": "Floating Notes icon is now draggable and saves its position; tapping it opens a context note file in DOCS beside the current module. Debian Shell autocomplete and history insertion replace the typed prefix atomically. Map raster tile scaling is zoom-aware; satellite uses native pixels while offline vector rendering is unchanged. UiConfig gains zoom-aware raster scale tokens."
+  "versionCode": 69,
+  "versionName": "0.4.46",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.4.46-debug.apk",
+  "sha256": "3692f56d5cc4a66ff8e729d789772977172f53970fe1f8187f094f1e809b0f15",
+  "sizeBytes": 43295395,
+  "notes": "Adds simple string notes for GPS stops and fixes editable from recorded-stop lists and map stop popups. Adds main-menu media sync, closable workspace sections, and cursor-aware Debian Shell autocomplete/history. Publishes CAM 1.0.2 and Debian Shell 2.1.13."
 }
