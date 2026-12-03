@@ -19,6 +19,12 @@ public final class PhotoIndex {
     }
     return null;
   }
+  static Long stopAtTime(SQLiteDatabase d,long time) {
+    try(Cursor c=d.rawQuery("SELECT id FROM stops WHERE arrival_ms<=? AND (departure_ms IS NULL OR departure_ms>=?) ORDER BY arrival_ms DESC LIMIT 1",new String[]{""+time,""+time})) {
+      if(c.moveToFirst())return c.getLong(0);
+    }
+    return null;
+  }
   static double distance(double lat,double lon,double otherLat,double otherLon) {
     double a=Math.toRadians(lat-otherLat),b=Math.toRadians(lon-otherLon);
     double h=Math.sin(a/2)*Math.sin(a/2)+Math.cos(Math.toRadians(lat))*Math.cos(Math.toRadians(otherLat))*Math.sin(b/2)*Math.sin(b/2);
@@ -45,6 +51,7 @@ public final class PhotoIndex {
     JSONObject j=new JSONObject(metadata);validate(j);SQLiteDatabase d=db.getWritableDatabase();
     Long stop=null;
     if(j.has("latitude")&&Math.abs(j.getLong("captured_ms")-j.optLong("fix_ms",0))<=120000)stop=stopAt(d,j.getLong("captured_ms"),j.getDouble("latitude"),j.getDouble("longitude"));
+    if(stop==null)stop=stopAtTime(d,j.getLong("captured_ms"));
     j.put("stop_id",stop==null?JSONObject.NULL:stop);
     ContentValues v=new ContentValues();v.put("id",j.getString("id"));if(stop==null)v.putNull("stop_id");else v.put("stop_id",stop);
     v.put("captured_ms",j.getLong("captured_ms"));for(String key:new String[]{"latitude","longitude","accuracy_m"})if(j.has(key))v.put(key,j.getDouble(key));

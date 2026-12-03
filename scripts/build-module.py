@@ -44,7 +44,7 @@ public=subprocess.check_output(['openssl','pkey','-in',str(key),'-pubout']);pub=
 subprocess.run(['openssl','dgst','-sha256','-verify',str(pub),'-signature',str(sig)],input=payload,check=True)
 catalog=json.loads(payload)
 notes={'god':'Three-column landscape controls; existing GOD settings, drafts, sources and toolchains retained.',
-       'cam':'Camera2 photo capture, geotags/time/stop metadata, photo index, stop albums and configurable public photo folder. Controls follow camera capabilities.',
+       'cam':'Camera2 photo capture, geotags/time/stop metadata, photo index, stop albums, configurable public photo folder, and media sync by capture time with stop association. Controls follow camera capabilities.',
        'bt':'Split keyboard with draggable halves, haptic key feedback, bulk text through the existing HID queue, and single or multiple file sharing.',
        'logger':'Host-observed module lifecycle, task and crash log with searchable UI, error filter and text export.',
        'reports':'Interactive daily, weekly, monthly and custom trail reports with distance cards, a tappable activity chart and derived insights from recorded GPS data.',

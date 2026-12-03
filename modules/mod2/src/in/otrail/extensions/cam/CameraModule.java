@@ -47,9 +47,10 @@ public final class CameraModule implements ModuleV1 {
     root=column();root.setBackgroundColor(Color.BLACK);root.setPadding(dp(5),dp(3),dp(5),dp(3));buildPage(page);return root;
   }
   private void buildPage(String target){
-    closeCamera();page=target;root.removeAllViews();buttons(root,button("← Map",()->a.finish()),button("Camera",()->buildPage("camera")),button("Photos / stop albums",()->buildPage("gallery")));
+    closeCamera();page=target;root.removeAllViews();    buttons(root,button("← Map",()->a.finish()),button("Camera",()->buildPage("camera")),button("Photos / stop albums",()->buildPage("gallery")),button("Sync media",()->buildPage("sync")));
+
     status=label("CAM · Photos stay in your selected public folder",12);root.addView(status);
-    if(target.equals("settings")){settings();return;}if(target.equals("gallery")){gallery();return;}
+    if(target.equals("settings")){settings();return;}if(target.equals("gallery")){gallery();return;}if(target.equals("sync")){sync();return;}
     boolean landscape=a.getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
     LinearLayout area=new LinearLayout(a);area.setOrientation(landscape?0:1);root.addView(area,new LinearLayout.LayoutParams(-1,0,1));
     previewBox=new FrameLayout(a);texture=new TextureView(a);previewBox.addView(texture,new FrameLayout.LayoutParams(-1,-1));previewBox.addView(new Grid(a),new FrameLayout.LayoutParams(-1,-1));
@@ -67,6 +68,13 @@ public final class CameraModule implements ModuleV1 {
     body.addView(label("JPEGs contain GPS (with fix time/accuracy), UTC capture time and stop identity. A matching .jpg.json sidecar preserves the reverse lookup if the app is reinstalled. Choose the same folder and rebuild the index after restoring your trail logs. Changing folders keeps all previous photos and index entries.",13));
     body.addView(label("Stop association uses the logged stop at the capture time, within 150 m, with a GPS observation no older than 2 minutes. During travel or uncertain GPS, photos remain unassigned rather than inventing a stop. Old fixes are marked by their original fix time. No photos or location data are uploaded.",13));
     body.addView(label("A reinstall may require granting access to the folder again. Trail backups and original photos are separate: retain/copy this photo folder as well.",13));
+  }
+  private void sync(){
+    ScrollView scroll=new ScrollView(a);LinearLayout body=column();scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+    body.addView(label("Sync media",20));
+    body.addView(label(prefs().getString("folder","").isEmpty()?"Downloads / oTraiL / Photos (on this phone)":prefs().getString("folder",""),13));
+    buttons(body,button("Choose folder",()->a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION),FOLDER)),button("Use phone Downloads",()->{prefs().edit().remove("folder").apply();buildPage("sync");}),button("Sync now",()->{message("Syncing media…");work(()->message("Synced "+PhotoFiles.sync(a,prefs().getString("folder",""),host)+" media items; existing rows retained"));}));
+    body.addView(label("Scans the selected folder for photos and videos, reads their capture time from EXIF/video metadata or file date, and associates them with the nearest recorded stop. Original files are not moved or deleted.",13));
   }
   private void gallery(){
     long stop=a.getIntent().getLongExtra("stop_id",-1);LinearLayout body=column();ScrollView scroll=new ScrollView(a);scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));

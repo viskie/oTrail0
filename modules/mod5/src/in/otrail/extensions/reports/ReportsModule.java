@@ -498,12 +498,12 @@ public final class ReportsModule implements ModuleV1 {
   private List<TrailDb.Fix> fixes(TrailDb db, long from, long to) {
     List<TrailDb.Fix> out = new ArrayList<>();
     try (Cursor c = db.getReadableDatabase().rawQuery(
-        "SELECT id,trip_id,time_ms,latitude,longitude,accuracy_m,speed_mps FROM fixes"
+        "SELECT id,trip_id,time_ms,latitude,longitude,accuracy_m,speed_mps,note,notes FROM fixes"
             + " WHERE time_ms>=? AND time_ms<? ORDER BY time_ms,id",
         new String[] {"" + from, "" + to})) {
       while (c.moveToNext())
         out.add(new TrailDb.Fix(c.getLong(0), c.getLong(1), c.getLong(2), c.getDouble(3),
-            c.getDouble(4), c.getFloat(5), c.getFloat(6)));
+            c.getDouble(4), c.getFloat(5), c.getFloat(6), c.getString(7), c.getString(8)));
     }
     return out;
   }
@@ -512,7 +512,7 @@ public final class ReportsModule implements ModuleV1 {
     List<TrailDb.Stop> out = new ArrayList<>();
     try (Cursor c = db.getReadableDatabase().rawQuery(
         "SELECT id,trip_id,arrival_ms,departure_ms,observed_ms,latitude,longitude,place_name,"
-            + "locality,district,state,country,postal_code,road,geocode_status,geocode_attempt_ms"
+            + "locality,district,state,country,postal_code,road,geocode_status,geocode_attempt_ms,note,notes"
             + " FROM stops WHERE arrival_ms<? AND COALESCE(departure_ms,observed_ms)>?"
             + " ORDER BY arrival_ms,id",
         new String[] {"" + to, "" + from})) {
@@ -520,7 +520,7 @@ public final class ReportsModule implements ModuleV1 {
         out.add(new TrailDb.Stop(c.getLong(0), c.getLong(1), c.getLong(2),
             c.isNull(3) ? 0 : c.getLong(3), c.getLong(4), c.getDouble(5), c.getDouble(6),
             c.getString(7), c.getString(8), c.getString(9), c.getString(10), c.getString(11),
-            c.getString(12), c.getString(13), c.getString(14), c.getLong(15)));
+            c.getString(12), c.getString(13), c.getString(14), c.getLong(15), c.getString(16), c.getString(17)));
     }
     return out;
   }

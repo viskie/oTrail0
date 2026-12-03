@@ -144,12 +144,24 @@ public final class DebianShell implements ModuleV1 {
     restoreHistory();
     int restoredActive = restoreState();
     buildTabs();
-    if (active == null && !sessions.isEmpty()) {
+    if (active == null) {
+      int configured = (prefs == null) ? 0 : prefs.getInt("mainShell", 0);
       Session initial = null;
-      for (Session session : sessions) {
-        if (session.number == restoredActive) initial = session;
+      if (configured > 0) {
+        for (Session session : sessions)
+          if (session.number == configured) initial = session;
       }
-      switchSession(initial == null ? sessions.get(0) : initial);
+      if (initial == null && restoredActive > 0) {
+        for (Session session : sessions)
+          if (session.number == restoredActive) initial = session;
+      }
+      if (initial == null && !sessions.isEmpty()) {
+        Session latest = sessions.get(0);
+        for (Session session : sessions)
+          if (session.number > latest.number) latest = session;
+        initial = latest;
+      }
+      if (initial != null) switchSession(initial);
     }
     root.requestFocus();
     host.keepProcessAlive(true);
@@ -177,6 +189,13 @@ public final class DebianShell implements ModuleV1 {
     Button text = chip("TEXT", this::appearance);
     text.setContentDescription("Configure terminal font and colors");
     bar.addView(text, new LinearLayout.LayoutParams(-2, dp(UiConfig.MODULE_KEY_HEIGHT_DP)));
+    Button main = chip("MAIN", () -> {
+      if (active == null) return;
+      if (prefs != null) prefs.edit().putInt("mainShell", active.number).apply();
+      status.setText("Main shell set to " + active.number);
+    });
+    main.setContentDescription("Set the current shell as the main shell used by the base app toggle");
+    bar.addView(main, new LinearLayout.LayoutParams(-2, dp(UiConfig.MODULE_KEY_HEIGHT_DP)));
 
     LinearLayout.LayoutParams params =
         new LinearLayout.LayoutParams(-1, dp(UiConfig.MODULE_HEADER_HEIGHT_DP));
@@ -286,10 +305,19 @@ public final class DebianShell implements ModuleV1 {
       ui(() -> {
         for (Session session : sessions) {
           if (session.number != id) continue;
-          if ("\r".equals(data)) recordCommand(session);
-          else if ("\u007f".equals(data) && session.line.length() > 0)
-            session.line.setLength(session.line.length() - 1);
-          else if (!data.isEmpty() && data.charAt(0) >= ' ') session.line.append(data);
+          if ("\r".equals(data)) { recordCommand(session); session.cursor = 0; }
+          else if ("\u007f".equals(data) && session.cursor > 0) {
+            session.line.deleteCharAt(session.cursor - 1);
+            session.cursor--;
+          } else if ("\u001b[D".equals(data)) session.cursor = Math.max(0, session.cursor - 1);
+          else if ("\u001b[C".equals(data)) session.cursor = Math.min(session.line.length(), session.cursor + 1);
+          else if ("\u001b[H".equals(data) || "\u001b[1~".equals(data)) session.cursor = 0;
+          else if ("\u001b[F".equals(data) || "\u001b[4~".equals(data)) session.cursor = session.line.length();
+          else if (!data.isEmpty() && data.charAt(0) >= ' ') {
+            if (session.cursor == session.line.length()) session.line.append(data);
+            else session.line.insert(session.cursor, data);
+            session.cursor += data.length();
+          }
           send(session, data);
           updateSuggestions();
           break;
@@ -803,7 +831,11 @@ public final class DebianShell implements ModuleV1 {
     if (caps && text.length() == 1 && Character.isLetter(text.charAt(0))) {
       text = text.toUpperCase(Locale.US);
     }
-    if (active != null) active.line.append(text);
+    if (active != null) {
+      if (active.cursor == active.line.length()) active.line.append(text);
+      else active.line.insert(active.cursor, text);
+      active.cursor += text.length();
+    }
     send(active, text);
     if (symbols && text.length() == 1 && isSpecial(text.charAt(0))) recordSpecial(text);
     updateSuggestions();
@@ -924,7 +956,8 @@ public final class DebianShell implements ModuleV1 {
   private void updateSuggestions() {
     if (suggestionRow == null || suggestionScroll == null || predictor == null) return;
     String line = active == null ? "" : active.line.toString();
-    List<String> suggestions = predictor.suggest(line, 8);
+    int cursor = active == null ? 0 : active.cursor;
+    List<String> suggestions = predictor.suggest(line, cursor, 8);
     suggestionRow.removeAllViews();
     if (suggestions.isEmpty()) {
       suggestionScroll.setVisibility(View.GONE);
@@ -947,21 +980,27 @@ public final class DebianShell implements ModuleV1 {
     terminalInput = false;
     Session session = active;
     if (session == null || word == null || word.isEmpty()) return;
-    String prefix = WordPredictor.prefix(session.line.toString());
+    int cursor = Math.max(0, Math.min(session.cursor, session.line.length()));
+    String before = session.line.substring(0, cursor);
+    String prefix = WordPredictor.prefix(before, cursor);
     if (prefix.isEmpty()) {
       String insert = word + " ";
-      session.line.append(insert);
+      if (cursor == session.line.length()) session.line.append(insert);
+      else session.line.insert(cursor, insert);
+      session.cursor = cursor + insert.length();
       send(session, insert);
       if (predictor != null) predictor.learnWord(word);
     } else {
+      int prefixStart = before.length() - prefix.length();
       // Replace the typed prefix atomically. Sending backspaces and the completion as one PTY
       // write prevents another key or a queued write from landing between them and duplicating
       // the visible prefix.
       StringBuilder replacement = new StringBuilder(prefix.length() + word.length());
       for (int index = 0; index < prefix.length(); index++) replacement.append('\u007f');
       replacement.append(word);
-      session.line.setLength(session.line.length() - prefix.length());
-      session.line.append(word);
+      session.line.delete(prefixStart, prefixStart + prefix.length());
+      session.line.insert(prefixStart, word);
+      session.cursor = prefixStart + word.length();
       send(session, replacement.toString());
       if (predictor != null) predictor.learnWord(word);
     }
@@ -1442,7 +1481,17 @@ public final class DebianShell implements ModuleV1 {
       tab.setTextSize(9);
       tab.setContentDescription("Switch to shell tab " + session.number);
       tab.setOnLongClickListener(view -> {
-        closeSession(session);
+        new AlertDialog.Builder(activity)
+            .setTitle("Shell " + session.number)
+            .setItems(new String[] {"Use as main shell", "Close tab"}, (dialog, which) -> {
+              if (which == 0) {
+                if (prefs != null) prefs.edit().putInt("mainShell", session.number).apply();
+                status.setText("Main shell set to " + session.number);
+              } else {
+                closeSession(session);
+              }
+            })
+            .show();
         return true;
       });
       LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(52), dp(28));
@@ -1734,10 +1783,15 @@ public final class DebianShell implements ModuleV1 {
     for (int index = 0; index < pasted.length(); index++) {
       if (pasted.charAt(index) != '\n') continue;
       session.line.append(pasted, start, index);
+      session.cursor = session.line.length();
       recordCommand(session);
+      session.cursor = 0;
       start = index + 1;
     }
-    if (start < pasted.length()) session.line.append(pasted, start, pasted.length());
+    if (start < pasted.length()) {
+      session.line.append(pasted, start, pasted.length());
+      session.cursor = session.line.length();
+    }
     send(session, pasted);
     if (predictor != null) predictor.learn(pasted);
     updateSuggestions();
@@ -1765,14 +1819,18 @@ public final class DebianShell implements ModuleV1 {
   /** Recall a command at the shell cursor without submitting it, so it can be edited. */
   private void insertHistory(Session session, String command) {
     if (session == null || command == null || command.isEmpty()) return;
-    String prefix = WordPredictor.prefix(session.line.toString());
+    int cursor = Math.max(0, Math.min(session.cursor, session.line.length()));
+    String before = session.line.substring(0, cursor);
+    String prefix = WordPredictor.prefix(before, cursor);
     StringBuilder replacement = new StringBuilder(command.length() + prefix.length());
+    int prefixStart = before.length() - prefix.length();
     if (!prefix.isEmpty()) {
       for (int index = 0; index < prefix.length(); index++) replacement.append('\u007f');
-      session.line.setLength(session.line.length() - prefix.length());
+      session.line.delete(prefixStart, prefixStart + prefix.length());
     }
     replacement.append(command);
-    session.line.append(command);
+    session.line.insert(prefixStart < 0 ? 0 : prefixStart, command);
+    session.cursor = (prefixStart < 0 ? 0 : prefixStart) + command.length();
     send(session, replacement.toString());
     updateSuggestions();
     show("History inserted · edit, then press Enter");
@@ -1947,6 +2005,7 @@ public final class DebianShell implements ModuleV1 {
     private final StringBuilder pending = new StringBuilder();
     private final StringBuilder scrollback = new StringBuilder();
     private final StringBuilder line = new StringBuilder();
+    private int cursor;
     private final File ttyFile;
     private final Object resizeLock = new Object();
     private volatile int cols = 80, rows = 24;

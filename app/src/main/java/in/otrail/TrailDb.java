@@ -20,7 +20,7 @@ public final class TrailDb implements AutoCloseable {
     final SQLiteOpenHelper helper;
     int users;
     Shared(Context context,TrailDb schema) {
-      helper=new SQLiteOpenHelper(context,"trails.db",null,4) {
+      helper=new SQLiteOpenHelper(context,"trails.db",null,5) {
         @Override public void onConfigure(SQLiteDatabase db){schema.onConfigure(db);}
         @Override public void onCreate(SQLiteDatabase db){schema.onCreate(db);}
         @Override public void onUpgrade(SQLiteDatabase db,int oldVersion,int newVersion){schema.onUpgrade(db,oldVersion,newVersion);}
@@ -67,7 +67,7 @@ public final class TrailDb implements AutoCloseable {
         "CREATE TABLE fixes(id INTEGER PRIMARY KEY, trip_id INTEGER NOT NULL REFERENCES trips(id),"
             + " time_ms INTEGER NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL,"
             + " accuracy_m REAL NOT NULL, speed_mps REAL NOT NULL, altitude_m REAL, bearing_deg"
-            + " REAL, source TEXT NOT NULL)");
+            + " REAL, source TEXT NOT NULL, note TEXT, notes TEXT)");
     d.execSQL("CREATE INDEX fixes_trip_time ON fixes(trip_id,time_ms)");
     d.execSQL(
         "CREATE TABLE stops(id INTEGER PRIMARY KEY, trip_id INTEGER NOT NULL REFERENCES trips(id),"
@@ -75,7 +75,7 @@ public final class TrailDb implements AutoCloseable {
             + " latitude REAL NOT NULL, longitude REAL NOT NULL, place_name TEXT, locality TEXT,"
             + " district TEXT, state TEXT, country TEXT, postal_code TEXT, road TEXT,"
             + " geocode_status TEXT NOT NULL DEFAULT 'PENDING', geocode_attempt_ms INTEGER NOT NULL"
-            + " DEFAULT 0)");
+            + " DEFAULT 0, note TEXT, notes TEXT)");
     createGeocodeIndex(d);
     d.execSQL(
         "CREATE TABLE sync_logs(id INTEGER PRIMARY KEY, time_ms INTEGER NOT NULL, provider TEXT NOT"
@@ -125,6 +125,12 @@ public final class TrailDb implements AutoCloseable {
     }
     if (oldVersion < 3) createMetrics(d);
     if (oldVersion < 4) PhotoIndex.schema(d);
+    if (oldVersion < 5) {
+      d.execSQL("ALTER TABLE fixes ADD COLUMN note TEXT");
+      d.execSQL("ALTER TABLE fixes ADD COLUMN notes TEXT");
+      d.execSQL("ALTER TABLE stops ADD COLUMN note TEXT");
+      d.execSQL("ALTER TABLE stops ADD COLUMN notes TEXT");
+    }
   }
 
   private static void createMetrics(SQLiteDatabase d) {
@@ -289,7 +295,8 @@ public final class TrailDb implements AutoCloseable {
   }
 
   public record Fix(
-      long id, long trip, long time, double lat, double lon, float accuracy, float speed) {}
+      long id, long trip, long time, double lat, double lon, float accuracy, float speed,
+      String note, String notes) {}
 
   public record Stop(
       long id,
@@ -307,10 +314,12 @@ public final class TrailDb implements AutoCloseable {
       String postalCode,
       String road,
       String geocodeStatus,
-      long geocodeAttempt) {}
+      long geocodeAttempt,
+      String note,
+      String notes) {}
 
   private static final String STOP_COLUMNS =
-      "id,trip_id,arrival_ms,departure_ms,observed_ms,latitude,longitude,place_name,locality,district,state,country,postal_code,road,geocode_status,geocode_attempt_ms";
+      "id,trip_id,arrival_ms,departure_ms,observed_ms,latitude,longitude,place_name,locality,district,state,country,postal_code,road,geocode_status,geocode_attempt_ms,note,notes";
 
   private static Stop readStop(Cursor c) {
     return new Stop(
@@ -329,7 +338,9 @@ public final class TrailDb implements AutoCloseable {
         c.getString(12),
         c.getString(13),
         c.getString(14),
-        c.getLong(15));
+        c.getLong(15),
+        c.getString(16),
+        c.getString(17));
   }
 
   public Float course(long fixId) {
@@ -341,7 +352,7 @@ public final class TrailDb implements AutoCloseable {
     try (Cursor c =
         getReadableDatabase()
             .rawQuery(
-                "SELECT id,trip_id,time_ms,latitude,longitude,accuracy_m,speed_mps FROM fixes ORDER"
+                "SELECT id,trip_id,time_ms,latitude,longitude,accuracy_m,speed_mps,note,notes FROM fixes ORDER"
                     + " BY time_ms DESC,id DESC LIMIT 1",
                 null)) {
       return c.moveToFirst()
@@ -352,7 +363,9 @@ public final class TrailDb implements AutoCloseable {
               c.getDouble(3),
               c.getDouble(4),
               c.getFloat(5),
-              c.getFloat(6))
+              c.getFloat(6),
+              c.getString(7),
+              c.getString(8))
           : null;
     }
   }
@@ -372,7 +385,7 @@ public final class TrailDb implements AutoCloseable {
     try (Cursor c =
         getReadableDatabase()
             .rawQuery(
-                "SELECT id,trip_id,time_ms,latitude,longitude,accuracy_m,speed_mps FROM fixes"
+                "SELECT id,trip_id,time_ms,latitude,longitude,accuracy_m,speed_mps,note,notes FROM fixes"
                     + (trip < 0 ? "" : " WHERE trip_id=?")
                     + " ORDER BY time_ms,id",
                 trip < 0 ? null : new String[] {"" + trip})) {
@@ -385,7 +398,9 @@ public final class TrailDb implements AutoCloseable {
                 c.getDouble(3),
                 c.getDouble(4),
                 c.getFloat(5),
-                c.getFloat(6)));
+                c.getFloat(6),
+                c.getString(7),
+                c.getString(8)));
     }
     return out;
   }
@@ -454,6 +469,68 @@ public final class TrailDb implements AutoCloseable {
     v.put("geocode_attempt_ms", System.currentTimeMillis());
     getWritableDatabase()
         .update("stops", v, "id=? AND geocode_status!='RESOLVED'", new String[] {"" + id});
+  }
+
+  public synchronized void saveStopNote(long id, String note) {
+    ContentValues v = new ContentValues();
+    v.put("note", note);
+    v.put("notes", note);
+    getWritableDatabase().update("stops", v, "id=?", new String[] {"" + id});
+  }
+
+  public synchronized void saveStopNotes(long id, String notes) {
+    saveStopNote(id, notes);
+  }
+
+  public synchronized void setStopNote(long id, String note) {
+    saveStopNote(id, note);
+  }
+
+  public synchronized void setStopNotes(long id, String notes) {
+    saveStopNote(id, notes);
+  }
+
+  public synchronized void updateStopNote(long id, String note) {
+    saveStopNote(id, note);
+  }
+
+  public synchronized void updateStopNotes(long id, String notes) {
+    saveStopNote(id, notes);
+  }
+
+  public synchronized void addStopNote(long id, String note) {
+    saveStopNote(id, note);
+  }
+
+  public synchronized void saveFixNote(long id, String note) {
+    ContentValues v = new ContentValues();
+    v.put("note", note);
+    v.put("notes", note);
+    getWritableDatabase().update("fixes", v, "id=?", new String[] {"" + id});
+  }
+
+  public synchronized void saveFixNotes(long id, String notes) {
+    saveFixNote(id, notes);
+  }
+
+  public synchronized void setFixNote(long id, String note) {
+    saveFixNote(id, note);
+  }
+
+  public synchronized void setFixNotes(long id, String notes) {
+    saveFixNote(id, notes);
+  }
+
+  public synchronized void updateFixNote(long id, String note) {
+    saveFixNote(id, note);
+  }
+
+  public synchronized void updateFixNotes(long id, String notes) {
+    saveFixNote(id, notes);
+  }
+
+  public synchronized void addFixNote(long id, String note) {
+    saveFixNote(id, note);
   }
 
   public List<Long> trips() {
@@ -532,7 +609,9 @@ public final class TrailDb implements AutoCloseable {
           "speed_mps",
           "altitude_m",
           "bearing_deg",
-          "source"
+          "source",
+          "note",
+          "notes"
         };
         for (String name : names) {
           int i = c.getColumnIndexOrThrow(name);
@@ -569,6 +648,8 @@ public final class TrailDb implements AutoCloseable {
         DriveMetrics.Leg leg=metrics.stops().get(s.id());
         if(leg!=null)p.put("drive_since_previous_stop_m",leg.meters()).put("drive_average_kmh",leg.averageKmh()).put("drive_start_ms",leg.start()).put("drive_missing_ms",leg.missingMs());
         p.put("place_name", jsonValue(s.placeName()))
+            .put("note", jsonValue(s.note()))
+            .put("notes", jsonValue(s.notes()))
             .put("locality", jsonValue(s.locality()))
             .put("district", jsonValue(s.district()))
             .put("state", jsonValue(s.state()))
@@ -799,7 +880,7 @@ public final class TrailDb implements AutoCloseable {
   private static void mergeStopAddress(SQLiteDatabase d, ContentValues incoming) {
     try (Cursor c =
         d.rawQuery(
-            "SELECT id,place_name,locality,district,state,country,postal_code,road,geocode_status"
+            "SELECT id,place_name,locality,district,state,country,postal_code,road,geocode_status,note,notes"
                 + " FROM stops WHERE trip_id=? AND arrival_ms=? LIMIT 1",
             new String[] {incoming.getAsString("trip_id"), incoming.getAsString("arrival_ms")})) {
       if (!c.moveToFirst()) return;
@@ -817,6 +898,13 @@ public final class TrailDb implements AutoCloseable {
           && !"RESOLVED".equals(c.getString(8))) {
         update.put("geocode_status", "RESOLVED");
         update.put("geocode_attempt_ms", System.currentTimeMillis());
+      }
+      String existingNote = c.getString(9);
+      String incomingNote = incoming.getAsString("note");
+      if (incomingNote == null) incomingNote = incoming.getAsString("notes");
+      if ((existingNote == null || existingNote.isBlank()) && incomingNote != null && !incomingNote.isBlank()) {
+        update.put("note", incomingNote);
+        update.put("notes", incomingNote);
       }
       if (update.size() > 0) d.update("stops", update, "id=?", new String[] {"" + c.getLong(0)});
     }

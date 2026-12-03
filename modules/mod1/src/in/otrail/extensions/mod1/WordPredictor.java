@@ -172,8 +172,12 @@ final class WordPredictor {
   // ------------------------------------------------------------------ suggestions
 
   static String prefix(String line) {
-    if (line == null || line.isEmpty()) return "";
-    int end = line.length();
+    return prefix(line, line == null ? 0 : line.length());
+  }
+
+  static String prefix(String line, int cursor) {
+    if (line == null || line.isEmpty() || cursor <= 0) return "";
+    int end = Math.min(cursor, line.length());
     while (end > 0 && Character.isWhitespace(line.charAt(end - 1))) return "";
     int start = end;
     while (start > 0 && isWordChar(line.charAt(start - 1))) start--;
@@ -184,8 +188,12 @@ final class WordPredictor {
   }
 
   static String previousWord(String line) {
-    if (line == null || line.isEmpty()) return "";
-    int end = line.length();
+    return previousWord(line, line == null ? 0 : line.length());
+  }
+
+  static String previousWord(String line, int cursor) {
+    if (line == null || line.isEmpty() || cursor <= 0) return "";
+    int end = Math.min(cursor, line.length());
     while (end > 0 && Character.isWhitespace(line.charAt(end - 1))) end--;
     int start = end;
     while (start > 0 && isWordChar(line.charAt(start - 1))) start--;
@@ -193,11 +201,15 @@ final class WordPredictor {
   }
 
   List<String> suggest(String line, int limit) {
+    return suggest(line, line == null ? 0 : line.length(), limit);
+  }
+
+  List<String> suggest(String line, int cursor, int limit) {
     if (line == null || line.length() > 2000 || limit <= 0) return Collections.emptyList();
-    String prefix = prefix(line);
+    String prefix = prefix(line, cursor);
     Map<String, Integer> scores = new HashMap<>();
     if (prefix.isEmpty()) {
-      String previous = previousWord(line);
+      String previous = previousWord(line, cursor);
       if (previous.isEmpty()) return Collections.emptyList();
       String marker = previous + "\u0000";
       for (Map.Entry<String, Integer> entry : next.entrySet()) {

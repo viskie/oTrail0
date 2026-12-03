@@ -65,6 +65,11 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
         caption.addView(exit,new LinearLayout.LayoutParams(dp(40),-1));
       }
       heading.setOnLongClickListener(v->{java.util.Arrays.fill(weights,1f);layoutPanes();return true;});
+      Button close = new Button(this);
+      close.setText("×"); close.setPadding(0,0,0,0);
+      close.setContentDescription("Close section " + names[i]);
+      close.setOnClickListener(v -> closePane(index));
+      caption.addView(close,new LinearLayout.LayoutParams(dp(40),-1));
       caption.addView(heading,new LinearLayout.LayoutParams(0,-1,1));
       pane.addView(caption, new LinearLayout.LayoutParams(-1,dp(32)));
       panes.add(pane); headings.add(heading); strip.addView(pane);
@@ -89,6 +94,27 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
   }
 
   String notesScope(){return ids==null?"workspace":ids[focused];}
+
+  private void closePane(int index) {
+    if (panes.size() <= 2) { android.widget.Toast.makeText(this,"Keep at least two sections",android.widget.Toast.LENGTH_SHORT).show(); return; }
+    int handleIndex = index < handles.size() ? index : index - 1;
+    if (handleIndex >= 0 && handleIndex < handles.size()) {
+      View handle = handles.remove(handleIndex);
+      if (handle.getParent() instanceof ViewGroup) ((ViewGroup) handle.getParent()).removeView(handle);
+    }
+    LinearLayout pane = panes.remove(index);
+    if (pane.getParent() instanceof ViewGroup) ((ViewGroup) pane.getParent()).removeView(pane);
+    headings.remove(index);
+    java.util.ArrayList<String> nextIds = new java.util.ArrayList<>(java.util.Arrays.asList(ids));
+    nextIds.remove(index);
+    ids = nextIds.toArray(new String[0]);
+    java.util.ArrayList<Float> nextWeights = new java.util.ArrayList<>();
+    for (int i = 0; i < weights.length; i++) if (i != index) nextWeights.add(weights[i]);
+    weights = new float[nextWeights.size()];
+    for (int i = 0; i < nextWeights.size(); i++) weights[i] = nextWeights.get(i);
+    if (focused >= panes.size()) focused = panes.size() - 1;
+    layoutPanes(); focus(focused);
+  }
 
   private boolean horizontal() {
     return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;

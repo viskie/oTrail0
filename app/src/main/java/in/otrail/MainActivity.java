@@ -74,6 +74,10 @@ public final class MainActivity extends Activity {
   private ResonationsWidget resonations;
   private FrameLayout resonationsSlot;
   private InlineShellWidget inlineShell;
+  private in.otrail.modules.ModuleV1 debianShellModule;
+  private View debianShellView;
+  private ModuleStore debianShellStore;
+  private SignedModuleCatalog.Release debianShellRelease;
   private FrameLayout sidebarSlot;
   private View sidebarBoxes;
   private GeoPoint liveBubblePoint;
@@ -368,7 +372,7 @@ public final class MainActivity extends Activity {
     map.addMapListener(new MapListener(){public boolean onScroll(ScrollEvent event){if(wtfActive()&&wtfTarget!=null&&!wtfRecentering){GeoPoint center=(GeoPoint)map.getMapCenter();if(Math.abs(center.getLatitude()-wtfTarget.getLatitude())>1e-7||Math.abs(center.getLongitude()-wtfTarget.getLongitude())>1e-7)wtfCenter();}return false;}public boolean onZoom(ZoomEvent event){map.post(()->{applyTileScaling();if(wtfActive())wtfCenter();publishLiveStatus();});return false;}});
     if(wtfActive()&&Float.isFinite(wtfCourse))map.setMapOrientation(WtfCamera.rotation(wtfCourse));
     liveBubble=new GpsBubble(this,map);mapFrame.addView(liveBubble,new FrameLayout.LayoutParams(dp(UiConfig.LIVE_BUBBLE_WIDTH_DP),-2));
-    mapMenu=new MapMenu(this,history,this::trackerStatus,this::oldPlaces,this::showStops,this::history,this::showNavigationHistory,this::showReligiousDirectory,()->ModuleHost.settings(this),this::showDownloads,()->updates.show(),()->historicalTrails.show());mapFrame.addView(mapMenu,new FrameLayout.LayoutParams(-1,-1));
+    mapMenu=new MapMenu(this,history,this::trackerStatus,this::oldPlaces,this::showStops,this::history,this::showNavigationHistory,this::showReligiousDirectory,()->ModuleHost.settings(this),this::showDownloads,()->updates.show(),()->historicalTrails.show(),this::syncMedia);mapFrame.addView(mapMenu,new FrameLayout.LayoutParams(-1,-1));
     body.addView(mapFrame, new LinearLayout.LayoutParams(-1, 0, 1));
     applyProvider();
     selector.setOnItemSelectedListener(
@@ -487,9 +491,9 @@ public final class MainActivity extends Activity {
   }
 
   private void toggleInlineShell(){
-    if(inlineShell!=null){
-      boolean show = inlineShell.getVisibility() != View.VISIBLE;
-      inlineShell.setVisibility(show ? View.VISIBLE : View.GONE);
+    if(debianShellView != null){
+      boolean show = debianShellView.getVisibility() != View.VISIBLE;
+      debianShellView.setVisibility(show ? View.VISIBLE : View.GONE);
       View boxes = sidebarSlot == null ? resonations : sidebarBoxes;
       if(boxes != null) boxes.setVisibility(show ? View.GONE : View.VISIBLE);
       return;
@@ -502,25 +506,84 @@ public final class MainActivity extends Activity {
     if(!store.enabled("mod1")){
       toast("Activate GOD — it now carries the Debian image");ModuleHost.settings(this);return;
     }
-    inlineShell=new InlineShellWidget(this);
-    if(sidebarSlot != null){
-      sidebarBoxes.setVisibility(View.GONE);
-      sidebarSlot.addView(inlineShell, new FrameLayout.LayoutParams(-1, -1));
-      return;
+    try {
+      String version=store.active("mod3");
+      SignedModuleCatalog.Release release=null;
+      for(SignedModuleCatalog.Release r:store.catalog(false)) if(r.id().equals("mod3") && r.version().equals(version)) release=r;
+      if(release==null) throw new IOException("Activate a Debian Shell version first");
+      debianShellStore=store;
+      debianShellRelease=release;
+      in.otrail.modules.ModuleV1 module=store.load(release);
+      in.otrail.modules.ModuleV1.Host hostAdapter=new DebianShellHost(store,release);
+      View view=module.create(this,hostAdapter);
+      debianShellModule=module;
+      debianShellView=view;
+      if(sidebarSlot != null){
+        sidebarBoxes.setVisibility(View.GONE);
+        sidebarSlot.addView(debianShellView, new FrameLayout.LayoutParams(-1, -1));
+        return;
+      }
+      if(resonations!=null)resonations.setVisibility(View.GONE);
+      boolean landscape=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+      int height=Math.max(dp(landscape?180:240),Math.min(dp(460),Math.round(getResources().getDisplayMetrics().heightPixels*.48f)));
+      resonationsSlot.addView(debianShellView,new FrameLayout.LayoutParams(-1,height));
+    } catch(Exception error){
+      toast("Debian shell failed: "+error.getMessage());
+      debianShellView=null;debianShellModule=null;
     }
-    if(resonations!=null)resonations.setVisibility(View.GONE);
-    boolean landscape=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
-    int height=Math.max(dp(landscape?180:240),Math.min(dp(460),Math.round(getResources().getDisplayMetrics().heightPixels*.48f)));
-    resonationsSlot.addView(inlineShell,new FrameLayout.LayoutParams(-1,height));
   }
 
   private void releaseInlineShell(){
     if(sidebarBoxes != null) sidebarBoxes.setVisibility(View.VISIBLE);
     sidebarBoxes = null;
     sidebarSlot = null;
+    if(debianShellModule != null){
+      try{debianShellModule.close();}catch(Exception ignored){}
+      debianShellModule=null;
+    }
+    if(debianShellView != null){
+      if(debianShellView.getParent() instanceof ViewGroup)((ViewGroup)debianShellView.getParent()).removeView(debianShellView);
+      debianShellView=null;
+    }
+    debianShellStore=null;debianShellRelease=null;
     InlineShellWidget shell=inlineShell;inlineShell=null;
     if(shell!=null){shell.release();if(shell.getParent() instanceof ViewGroup)((ViewGroup)shell.getParent()).removeView(shell);}
     if(resonations!=null)resonations.setVisibility(View.VISIBLE);
+  }
+
+  /** Host adapter for embedding the Debian Shell module in the main UI. */
+  private final class DebianShellHost implements in.otrail.modules.ModuleV1.Host {
+    private final ModuleStore store;
+    private final SignedModuleCatalog.Release release;
+    DebianShellHost(ModuleStore store, SignedModuleCatalog.Release release){this.store=store;this.release=release;}
+    public File packageFile(){return store.file(release);}
+    public File privateDirectory(){File f=new File(getFilesDir(),"modules/data/mod3");f.mkdirs();return f;}
+    public void startTask(String request) throws Exception { /* mod3 has no background tasks */ }
+    public void cancelTask() {}
+    public String taskStatus(){return "{}";}
+    public File moduleDirectory(String id) throws Exception {
+      if(id==null || !id.matches("[a-z][a-z0-9-]{0,63}")) throw new IOException("Invalid module ID");
+      File d=new File(getFilesDir(),"modules/data/"+id);d.mkdirs();return d;
+    }
+    public String moduleVersion(String id) throws Exception {return store.active(id);}
+    public void startModuleTask(String id,String request) throws Exception {
+      String safe=id;
+      if(safe==null || !safe.matches("[a-z][a-z0-9-]{0,63}")) throw new IOException("Invalid module ID");
+      String version=store.active(safe);
+      if(version.isBlank()) throw new IOException("Activate "+safe+" first");
+      startForegroundService(new Intent(MainActivity.this, ModuleTaskService.class)
+          .putExtra("id",safe).putExtra("version",version).putExtra("request",request));
+    }
+    public String moduleTaskStatus(String id) throws Exception {return ModuleTaskService.readStatus(MainActivity.this,id);}
+    public String toolchains(boolean refresh) throws Exception {return store.toolchains(refresh);}
+    public String selectedToolchain() throws Exception {try{return store.selectedToolchain("mod3").toString();}catch(Exception e){return "{}";}}
+    public void selectToolchain(String id) throws Exception {throw new UnsupportedOperationException();}
+    public void installBuiltApk(File file) throws Exception {AppUpdater.prepareBuiltApk(MainActivity.this,file);AppUpdater.install(MainActivity.this,new File(getFilesDir(),"updates/verified.apk"));}
+    public void log(String event,String detail){}
+    public String logs(int limit){return "[]";}
+    public String crashLog(){return "";}
+    public void clearLogs(){}
+    public void keepProcessAlive(boolean active){if(active) ModuleSessionService.start(MainActivity.this); else ModuleSessionService.stop(MainActivity.this);}
   }
 
   private void showReligiousDirectory(){ReligiousDirectoryDialog.show(this,this::confirmNavigation);}
@@ -985,11 +1048,26 @@ public final class MainActivity extends Activity {
         (m, view) -> {
           openMarkerKey = key;
           if (key.startsWith("stop:")) {
+            long stopId=0;try{stopId=Long.parseLong(key.substring(5));}catch(NumberFormatException ignored){}
+            final long finalStopId=stopId;
+            TrailDb.Stop stop=stopId>0?db.stopById(stopId):null;
+            String note=stop==null?"":(stop.note()==null?"":stop.note());
+            LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(8),dp(4),dp(8),dp(4));
+            TextView details=text(android.text.Html.fromHtml(m.getSnippet(), android.text.Html.FROM_HTML_MODE_LEGACY).toString(),12,INK);content.addView(details);
+            if(!note.isBlank()){TextView noteView=text("Note: "+note,12,INK);content.addView(noteView);}
+            if(stopId>0){
+              Button noteButton=button(note.isBlank()?"Add note":"Edit note",()->{
+                android.widget.EditText input=new android.widget.EditText(this);input.setText(note);
+                new AppDialogs(this).setTitle("Note for stop #"+finalStopId).setView(input)
+                  .setPositiveButton("Save",(dialog,which)->{db.saveStopNote(finalStopId,input.getText().toString());toast("Note saved");refresh();})
+                  .setNegativeButton("Cancel",null).show();
+              });content.addView(noteButton);
+            }
             android.app.AlertDialog.Builder info=new AppDialogs(this).setTitle(m.getTitle())
-                .setMessage(android.text.Html.fromHtml(m.getSnippet(), android.text.Html.FROM_HTML_MODE_LEGACY))
+                .setView(content)
                 .setPositiveButton(UiConfig.text("close"), null);
             info.setNegativeButton("Navigate",(dialog,which)->confirmNavigation(new DestinationSearch.Result(m.getTitle(),new RoutePlan.Point(m.getPosition().getLatitude(),m.getPosition().getLongitude()))));
-            if(new ModuleStore(this).enabled("mod2"))try{long stop=Long.parseLong(key.substring(5));info.setNeutralButton("Photos",(dialog,which)->openCam("gallery",stop));}catch(NumberFormatException ignored){}
+            if(new ModuleStore(this).enabled("mod2")&&finalStopId>0)info.setNeutralButton("Photos",(dialog,which)->openCam("gallery",finalStopId));
             info.show();
             openMarkerKey = null;
           } else if(key.startsWith("historic:"))confirmNavigation(new DestinationSearch.Result(m.getTitle(),new RoutePlan.Point(m.getPosition().getLatitude(),m.getPosition().getLongitude())));else MarkerPopups.openOnly(view, m);
@@ -1281,6 +1359,10 @@ public final class MainActivity extends Activity {
     if(new ModuleStore(this).enabled("mod2"))startActivity(new Intent(this,ModuleActivity.class).putExtra("id","mod2").putExtra("page",page).putExtra("stop_id",stop));
     else toast("Activate CAM in Extension modules first");
   }
+  private void syncMedia(){
+    if(new ModuleStore(this).enabled("mod2"))startActivity(new Intent(this,ModuleActivity.class).putExtra("id","mod2").putExtra("page","sync").putExtra("stop_id",-1L));
+    else toast("Activate CAM in Extension modules first");
+  }
   private void showStops() {
     final long chosen = history ? selectedTrip : -1;
     io.execute(() -> {
@@ -1316,7 +1398,16 @@ public final class MainActivity extends Activity {
               details += driveDetails(s.id());
               for(String value:new String[]{s.locality(),s.road(),s.district(),s.state(),s.country(),s.postalCode()})
                 if(value!=null&&!value.isBlank())details+="\n"+value;
-              android.app.AlertDialog.Builder detail=new AppDialogs(this).setTitle(s.placeName()==null?UiConfig.text("stop")+s.id():s.placeName()).setMessage(details).setPositiveButton(UiConfig.text("close"),null);
+              if(s.note()!=null&&!s.note().isBlank())details+="\n"+UiConfig.text("note")+": "+s.note();
+              LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(8),dp(4),dp(8),dp(4));
+              TextView detailsView=text(details,12,INK);content.addView(detailsView);
+              Button noteButton=button(s.note()==null||s.note().isBlank()?"Add note":"Edit note",()->{
+                android.widget.EditText input=new android.widget.EditText(this);input.setText(s.note()==null?"":s.note());input.setHint("Note");
+                new AppDialogs(this).setTitle("Note for stop #"+s.id()).setView(input)
+                  .setPositiveButton("Save",(dialog,which)->{db.saveStopNote(s.id(),input.getText().toString());toast("Note saved");showStops();})
+                  .setNegativeButton("Cancel",null).show();
+              });content.addView(noteButton);
+              android.app.AlertDialog.Builder detail=new AppDialogs(this).setTitle(s.placeName()==null?UiConfig.text("stop")+s.id():s.placeName()).setView(content).setPositiveButton(UiConfig.text("close"),null);
               detail.setNegativeButton("Navigate",(dialog,which)->confirmNavigation(new DestinationSearch.Result(s.placeName()==null?"Stop #"+s.id():s.placeName(),new RoutePlan.Point(s.lat(),s.lon()))));
               if(new ModuleStore(this).enabled("mod2"))detail.setNeutralButton("Photos",(dialog,which)->openCam("gallery",s.id()));
               detail.show();
@@ -2026,6 +2117,7 @@ public final class MainActivity extends Activity {
 
   @Override
   public void onBackPressed() {
+    if(debianShellView!=null && debianShellView.getVisibility()==View.VISIBLE){toggleInlineShell();return;}
     if(inlineShell!=null && inlineShell.getVisibility()==View.VISIBLE){toggleInlineShell();return;}
     if(mapMenu!=null&&mapMenu.closeIfOpen())return;
     if (downloads) {
