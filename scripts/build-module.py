@@ -15,7 +15,7 @@ modules={'god':('GOD','mod1','in.otrail.extensions.mod1.SourceStudio',23,35),
          'sms':('SMS','mod10','in.otrail.extensions.sms.SmsModule',67,30),
          'browser':('BROWSER','mod11','in.otrail.extensions.browser.BrowserModule',53,30),
          'opay':('UPI-Pe','mod12','in.otrail.extensions.opay.OpayModule',64,30),
-         'docs':('DOCS','mod13','in.otrail.extensions.docs.DocsModule',65,30)}
+         'docs':('TP','mod13','in.otrail.extensions.docs.DocsModule',65,30)}
 name,mid,entry,min_app,min_sdk=modules[args.module]
 # Vendored pure-Java libraries (for example the ZXing QR codec) are linked into the
 # module DEX because a downloaded module cannot rely on host-only classes.
@@ -35,6 +35,13 @@ output=releases/f'{name}-{args.version}.oTrail0'
 if output.exists():raise SystemExit('Published module versions are immutable; use a new version')
 with zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as z:
  z.write(build/'classes.dex','classes.dex');z.writestr('module.json',json.dumps(manifest));z.write(root/f'modules/{mid}/README.md','README.md')
+ if args.module=='docs':
+  assets=root/'modules/mod3/terminal'
+  page=(assets/'terminal.html').read_text()
+  for marker,name in [('__CSS__','xterm.css'),('__XTERM__','xterm.js'),('__FIT__','addon-fit.js')]:
+   page=page.replace(marker,(assets/name).read_text())
+  z.writestr('terminal.html',page.replace('__FONT__',base64.b64encode((assets/'mono.woff2').read_bytes()).decode()))
+  for licence in assets.glob('LICENSE-*'):z.write(licence,'LICENSES/'+licence.name)
  if args.module=='files':
   for license_file in (root/'modules/mod8/libs').glob('LICENSE*.txt'):z.write(license_file,'LICENSES/'+license_file.name)
  if args.module=='god':
@@ -54,7 +61,7 @@ notes={'god':'Three-column landscape controls; existing GOD settings, drafts, so
        'sms':'Activation requests the default SMS role, followed by outstanding messaging and notification permissions.',
        'browser':'Independent browser tabs, remembered developer panel visibility, and disk flush for persistent site cookies.',
        'opay':'Screenshots enabled in UPI-Pe. The payment form identifies names supplied by scanned QRs.',
-       'docs':'Create a quick note or open an existing document from the host floating notes shortcut.'}[args.module]
+       'docs':'TP editor with configurable fonts, line spacing and a persistent hardware-keyboard Debian terminal on the left in landscape.'}[args.module]
 release=dict(manifest,url='https://raw.githubusercontent.com/viskie/oTrail0/main/modules/releases/'+output.name,sha256=hashlib.sha256(output.read_bytes()).hexdigest(),sizeBytes=output.stat().st_size,notes=notes)
 if args.module=='god':
  previous=next(item for item in catalog['versions'] if item['id']=='mod1');release.update(installSalt=previous['installSalt'],installHash=previous['installHash'])

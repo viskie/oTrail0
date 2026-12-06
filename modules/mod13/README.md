@@ -1,6 +1,6 @@
-# DOCS — Word documents and source code (module `mod13`)
+# TP — Word documents and source code (module `mod13`)
 
-DOCS is an offline editor for `.docx` documents and plain-text source files. It
+TP (formerly DOCS) is an offline editor for `.docx` documents and plain-text source files. It
 runs entirely inside oTraiL: no account, no network request, no cloud
 conversion and no telemetry. Files are read from and written to the document
 URI that the user picks through Android's system file picker. Recent entries
@@ -133,3 +133,7 @@ module uses only Android framework classes and its own OOXML/highlighter code.
   it is not a substitute for saving.
 - The module has no cloud sync, collaborative editing, PDF export, OCR or
   DOCX diffing.
+
+## Landscape workspace
+
+CFG on the home screen and the editor menu control typeface, font size, line spacing, terminal font, visibility and width. The terminal takes 28% on the left by default. Tap either pane to direct hardware or Bluetooth keyboard input. A prepared GOD Debian root filesystem is required. TP reconnects to its own PTY while the Android module process lives. Force-stop or reboot ends that session.

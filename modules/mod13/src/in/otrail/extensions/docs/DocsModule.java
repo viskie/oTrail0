@@ -158,9 +158,67 @@ public final class DocsModule implements ModuleV1 {
     } else if(activity.getIntent().getBooleanExtra("quickNote",false)) {
       window.post(this::quickNote);
     }
-    return window;
+    shellLayout = new LinearLayout(activity) {
+      @Override protected void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config); post(() -> updatePane());
+      }
+    };
+    shellLayout.setOrientation(LinearLayout.HORIZONTAL);
+    shellLayout.addView(window,new LinearLayout.LayoutParams(0,-1,1f));
+    updatePane();
+    return shellLayout;
   }
 
+  private LinearLayout shellLayout;
+  private TpTerminal terminal;
+  private boolean landscape(){
+    return activity.getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+  }
+  private void updatePane(){
+    if(activity==null||shellLayout==null)return;
+    boolean wide=landscape();
+    for(EditText field:new EditText[]{input,findInput,replaceInput})if(field!=null)field.setShowSoftInputOnFocus(!wide);
+    if(wide){
+      android.view.inputmethod.InputMethodManager ime=activity.getSystemService(android.view.inputmethod.InputMethodManager.class);
+      if(ime!=null)ime.hideSoftInputFromWindow(window.getWindowToken(),0);
+    }
+    boolean show=wide&&prefs().getBoolean("ttyEnabled",true);
+    if(show&&terminal==null){
+      terminal=new TpTerminal(activity,host,prefs().getInt("ttyFont",12));
+      shellLayout.addView(terminal,0,new LinearLayout.LayoutParams(0,-1,1f));
+    }else if(!show&&terminal!=null){shellLayout.removeView(terminal);terminal.dispose();terminal=null;}
+    if(show){
+      int width=prefs().getInt("ttyWidth",28);
+      terminal.setLayoutParams(new LinearLayout.LayoutParams(0,-1,width));
+      window.setLayoutParams(new LinearLayout.LayoutParams(0,-1,100-width));
+      terminal.setFont(prefs().getInt("ttyFont",12));
+    }else window.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1));
+    editorAppearance();
+  }
+  private void editorAppearance(){
+    if(input==null)return;
+    boolean doc="docx".equals(mode);
+    String family=prefs().getString("editorFamily","Default");
+    if("Default".equals(family))family=doc?"sans-serif-condensed":"monospace";
+    input.setTypeface(Typeface.create(family,Typeface.NORMAL));
+    input.setTextSize(prefs().getInt("editorSize",doc?15:14));
+    input.setLineSpacing(0,prefs().getInt("leading",100)/100f);
+    if(gutter!=null){gutter.setTextSize(prefs().getInt("editorSize",14));gutter.setLineSpacing(0,prefs().getInt("leading",100)/100f);}
+  }
+  private void cfg(){
+    String[] items={"Editor typeface","Editor font size","Line spacing","Landscape terminal · "+(prefs().getBoolean("ttyEnabled",true)?"on":"off"),"Terminal width","Terminal font size"};
+    chooser("TP settings",items,i->{
+      if(i==0){String[] fonts={"Default","monospace","sans-serif","serif"};
+        chooser("Editor typeface",fonts,n->{prefs().edit().putString("editorFamily",fonts[n]).apply();editorAppearance();});}
+      else if(i==3){prefs().edit().putBoolean("ttyEnabled",!prefs().getBoolean("ttyEnabled",true)).apply();updatePane();}
+      else{
+        int[] choices=i==2?new int[]{100,115,130,150}:i==4?new int[]{20,24,28,32,40,50}:new int[]{10,12,14,15,16,18,20,24};
+        String key=i==2?"leading":i==4?"ttyWidth":i==5?"ttyFont":"editorSize";
+        String[] labels=new String[choices.length];for(int j=0;j<labels.length;j++)labels[j]=choices[j]+(i==2||i==4?"%":" sp");
+        chooser(items[i],labels,n->{prefs().edit().putInt(key,choices[n]).apply();updatePane();});
+      }
+    });
+  }
   @Override public boolean backPressed() {
     if (findBar != null && findBar.getVisibility() == View.VISIBLE) {
       hideFind();
@@ -174,6 +232,8 @@ public final class DocsModule implements ModuleV1 {
   }
 
   @Override public void close() {
+    if(terminal!=null){terminal.dispose();terminal=null;}
+    shellLayout=null;
     main.removeCallbacksAndMessages(null);
     highlightTask = null;
     snapshotTask = null;
@@ -210,11 +270,12 @@ public final class DocsModule implements ModuleV1 {
 
     LinearLayout heading = new LinearLayout(activity);
     heading.setGravity(Gravity.CENTER_VERTICAL);
-    TextView name = label("DOCS", 24, ACCENT);
+    TextView name = label("TP", 24, ACCENT);
     name.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
     heading.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
     TextView version = label("MODULAR EDITOR", 9, MUTED);
     version.setGravity(Gravity.END);
+    heading.addView(chip("CFG",this::cfg));
     heading.addView(version);
     body.addView(heading);
 
@@ -687,6 +748,7 @@ public final class DocsModule implements ModuleV1 {
       input.setTypeface(Typeface.MONOSPACE);
       input.setHorizontallyScrolling(!wrap);
     }
+    editorAppearance();
     findBar.setVisibility(View.GONE);
   }
 
@@ -1642,9 +1704,10 @@ public final class DocsModule implements ModuleV1 {
 
   private void openMenu() {
     final String[] labels = {"Save as…", "Find & replace", "Document info", "Back to files",
-        "Close editor"};
-    chooser("DOCS", labels, index -> {
-      if (index == 0) save(true);
+        "Close editor", "Editor and terminal settings"};
+    chooser("TP", labels, index -> {
+      if (index == 5) cfg();
+      else if (index == 0) save(true);
       else if (index == 1) showFind();
       else if (index == 2) documentInfo();
       else if (index == 3) confirmDiscard(this::goHome);
