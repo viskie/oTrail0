@@ -76,7 +76,7 @@ public final class DocsModule implements ModuleV1 {
   private Activity activity;
   private Host host;
   private boolean busy;
-  private boolean pendingSaveAs;
+
 
   private FrameLayout window;
   private ScrollView home;
@@ -95,6 +95,7 @@ public final class DocsModule implements ModuleV1 {
   private String uriString;
   private String displayName = "";
   private DocxDocument docx;
+  private long editRevision;
   private boolean dirty;
   private boolean loading;
   private boolean restoring;
@@ -420,7 +421,7 @@ public final class DocsModule implements ModuleV1 {
       @Override public void onTextChanged(CharSequence text, int start, int before, int count) {}
       @Override public void afterTextChanged(Editable text) {
         if (loading || restoring) return;
-        dirty = true;
+        editRevision++; dirty = true;
         updateDirty();
         updateStatus();
         if ("code".equals(mode)) {
@@ -561,17 +562,53 @@ public final class DocsModule implements ModuleV1 {
   // ------------------------------------------------------------------ files
 
   private void openFile() {
-    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
-        .setType("*/*")
-        .addCategory(Intent.CATEGORY_OPENABLE)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
-            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-    try {
-      activity.startActivityForResult(intent, OPEN);
-    } catch (Exception error) {
-      alert("No file picker", message(error), null);
+    filesPicker(false);
+  }
+
+  private void filesPicker(boolean saving){
+    try{
+      String version=host.moduleVersion("mod8");
+      if(version==null||version.isEmpty()||!pickerSupported(version)){
+        localDocuments(saving);
+        return;
+      }
+      Intent intent=new Intent().setClassName(activity,"in.otrail.ModuleActivity").putExtra("id","mod8")
+          .putExtra("tpPicker",saving?"save":"open").putExtra("filename",saving?suggestedName():"");
+      activity.startActivityForResult(intent,saving?CREATE:OPEN);
+    }catch(Exception e){alert("Cannot open FILES",message(e),null);}
+  }
+  private void localDocuments(boolean saving){
+    File directory=new File(host.privateDirectory(),"notes");
+    if(!directory.isDirectory()&&!directory.mkdirs()){alert("TP files","Cannot create document folder",null);return;}
+    File[] files=directory.listFiles(File::isFile);
+    if(files==null){alert("TP files","Cannot read document folder",null);return;}
+    java.util.Arrays.sort(files,(a,b)->a.getName().compareToIgnoreCase(b.getName()));
+    if(saving){
+      EditText name=new EditText(activity);name.setSingleLine(true);name.setShowSoftInputOnFocus(!landscape());
+      name.setText(suggestedName());
+      AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Save in TP files").setView(name)
+          .setMessage("Activate FILES 1.3.0 or later for phone, Debian and SFTP folders.")
+          .setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
+      dialog.setOnShowListener(e->dialog.getButton(-1).setOnClickListener(v->{
+        String leaf=name.getText().toString().trim();
+        if(leaf.isEmpty()||leaf.equals(".")||leaf.equals("..")||leaf.contains("/")||leaf.indexOf(0)>=0){name.setError("Enter a filename");return;}
+        File target=new File(directory,leaf);
+        if(target.isDirectory()){name.setError("Choose a file");return;}
+        dialog.dismiss();
+        if(target.exists())new AlertDialog.Builder(activity).setMessage("Replace "+leaf+"?").setNegativeButton("Cancel",null)
+            .setPositiveButton("Replace",(d,w)->doSave(Uri.fromFile(target))).show();
+        else doSave(Uri.fromFile(target));
+      }));dialog.show();
+    }else if(files.length==0)alert("TP files","No saved files here yet. Activate FILES 1.3.0 or later for phone, Debian and SFTP folders.",null);
+    else{
+      String[] names=new String[files.length];for(int i=0;i<files.length;i++)names[i]=files[i].getName();
+      chooser("Open from TP files",names,i->load(Uri.fromFile(files[i]),names[i],null,null));
     }
+  }
+
+  private static boolean pickerSupported(String value){
+    String[] parts=value.split("\\.");
+    return parts.length>=2 && (Integer.parseInt(parts[0])>1 || Integer.parseInt(parts[0])==1 && Integer.parseInt(parts[1])>=3);
   }
 
   private void quickNote() {
@@ -597,7 +634,7 @@ public final class DocsModule implements ModuleV1 {
     try {
       docx = DocxDocument.empty();
       enterEditor(null, "Untitled.docx", "docx", "", DocxDocument.spansFor(docx.blocks(), sp(15)));
-      dirty = true;
+      editRevision++; dirty = true;
       updateDirty();
       setStatus("New document · not saved yet", AMBER);
     } catch (Exception error) {
@@ -612,7 +649,7 @@ public final class DocsModule implements ModuleV1 {
     chooser("New source file", labels, index -> {
       String chosen = "AUTO".equals(values[index]) ? "PLAIN" : values[index];
       enterEditor(null, "Untitled" + extension(chosen), "code", chosen, "");
-      dirty = true;
+      editRevision++; dirty = true;
       updateDirty();
       setStatus("New source file · not saved yet", AMBER);
     });
@@ -629,11 +666,13 @@ public final class DocsModule implements ModuleV1 {
     }
     final boolean isDocx = "docx".equals(forcedMode) || lower.endsWith(".docx");
     final ContentResolver resolver = activity.getContentResolver();
+    final Context fileContext=activity.getApplicationContext();
     final float docBasePx = sp(15);
     setStatus("Opening " + name + "…", AMBER);
     new Thread(() -> {
       try {
-        byte[] bytes = readAll(resolver, uri, isDocx ? MAX_DOCX : MAX_TEXT);
+        int limit=isDocx?MAX_DOCX:MAX_TEXT;
+        byte[] bytes=in.otrail.extensions.files.EditorStorage.remote(uri)?in.otrail.extensions.files.EditorStorage.read(fileContext,uri,limit):readAll(resolver,uri,limit);
         if (isDocx) {
           final DocxDocument document = DocxDocument.load(new ByteArrayInputStream(bytes));
           final SpannableStringBuilder spans = DocxDocument.spansFor(document.blocks(), docBasePx);
@@ -755,19 +794,7 @@ public final class DocsModule implements ModuleV1 {
   private void save(boolean saveAs) {
     if (activity == null || input == null) return;
     if (saveAs || uriString == null) {
-      pendingSaveAs = true;
-      Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
-          .setType(mimeFor(displayName, language, mode))
-          .addCategory(Intent.CATEGORY_OPENABLE)
-          .putExtra(Intent.EXTRA_TITLE, suggestedName())
-          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
-              | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-              | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-      try {
-        activity.startActivityForResult(intent, CREATE);
-      } catch (Exception error) {
-        alert("No file picker", message(error), null);
-      }
+      filesPicker(true);
       return;
     }
     doSave(Uri.parse(uriString));
@@ -781,22 +808,25 @@ public final class DocsModule implements ModuleV1 {
       alert("Could not build the file", message(error), null);
       return;
     }
+    final long savedRevision=editRevision;
     final String savedMode = mode;
     final String savedLanguage = language;
     final ContentResolver resolver = activity.getContentResolver();
+    final Context fileContext=activity.getApplicationContext();
     final boolean text = !"docx".equals(mode);
     busy = true;
     setStatus("Saving…", AMBER);
     new Thread(() -> {
-      try (OutputStream out = openForWrite(resolver, uri, text)) {
-        out.write(data);
-        out.flush();
+      try {
+        if("file".equals(uri.getScheme()) || in.otrail.extensions.files.EditorStorage.remote(uri))
+          in.otrail.extensions.files.EditorStorage.write(fileContext,uri,data);
+        else try(OutputStream out=openForWrite(resolver,uri,text)){out.write(data);out.flush();}
         ui(() -> {
           if (activity == null) return;
           busy = false;
           uriString = uri.toString();
           displayName = queryName(uri, displayName);
-          dirty = false;
+          dirty = editRevision!=savedRevision;
           updateDirty();
           updateStatus();
           setStatus("Saved · " + new SimpleDateFormat("HH:mm", Locale.US).format(new Date()),
@@ -841,26 +871,13 @@ public final class DocsModule implements ModuleV1 {
   }
 
   @Override public void activityResult(int request, int result, Intent data) {
-    if (result != Activity.RESULT_OK || data == null || data.getData() == null) {
-      pendingSaveAs = false;
-      return;
-    }
-    Uri uri = data.getData();
-    int flags = data.getFlags()
-        & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-    try {
-      activity.getContentResolver().takePersistableUriPermission(uri, flags);
-    } catch (Exception ignored) {
-      // Not every provider supports persisted grants; the immediate write still works.
-    }
-    if (request == OPEN) {
-      load(uri, queryName(uri, "file"), null, null);
-    } else if (request == CREATE && pendingSaveAs) {
-      pendingSaveAs = false;
-      uriString = uri.toString();
-      displayName = queryName(uri, suggestedName());
-      doSave(uri);
-    }
+    if((request!=OPEN&&request!=CREATE)||result!=Activity.RESULT_OK||data==null)return;
+    String selected=data.getStringExtra("tpFile");
+    if(selected==null)return;
+    Uri uri=Uri.parse(selected);
+    if(!"file".equals(uri.getScheme())&&!in.otrail.extensions.files.EditorStorage.remote(uri))return;
+    if(request==OPEN) load(uri,uri.getLastPathSegment(),null,null);
+    else doSave(uri);
   }
 
   private String suggestedName() {
@@ -901,6 +918,7 @@ public final class DocsModule implements ModuleV1 {
 
   private String queryName(Uri uri, String fallback) {
     if (uri == null || activity == null) return fallback;
+    if("file".equals(uri.getScheme())||in.otrail.extensions.files.EditorStorage.remote(uri))return uri.getLastPathSegment();
     try (Cursor cursor = activity.getContentResolver().query(uri,
         new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
       if (cursor != null && cursor.moveToFirst()) {
@@ -1082,7 +1100,7 @@ public final class DocsModule implements ModuleV1 {
   }
 
   private void afterFormat() {
-    dirty = true;
+    editRevision++; dirty = true;
     updateDirty();
     updateStatus();
     refreshFormatButtons();
@@ -1361,7 +1379,7 @@ public final class DocsModule implements ModuleV1 {
     }
     restoring = false;
     lastPushed = state;
-    dirty = true;
+    editRevision++; dirty = true;
     updateDirty();
     updateStatus();
     if ("code".equals(mode)) {
@@ -1511,7 +1529,7 @@ public final class DocsModule implements ModuleV1 {
     pushState();
     input.setText(out.toString());
     scheduleHighlight(0);
-    dirty = true;
+    editRevision++; dirty = true;
     updateDirty();
     updateStatus();
     toast("Replaced " + count + " match" + (count == 1 ? "" : "es"));

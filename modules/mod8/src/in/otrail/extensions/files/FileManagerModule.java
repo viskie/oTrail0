@@ -55,6 +55,9 @@ public final class FileManagerModule implements ModuleV1 {
   private String remoteBase,remotePath,downloadPath;
   private org.json.JSONObject downloadProfile;
   private static final int SFTP_SAVE = 8741;
+  private String pickMode;
+  private EditText saveName;
+  private View saveThere;
   private Activity activity;
   private Host host;
   private FrameLayout container;
@@ -86,6 +89,7 @@ public final class FileManagerModule implements ModuleV1 {
   @Override public View create(Activity activity, Host host) throws Exception {
     this.activity = activity;
     this.host = host;
+    pickMode=activity.getIntent().getStringExtra("tpPicker");
     remotes = new RemoteFolders(activity);
     for(String id:remotes.prefs.getAll().keySet()) {
       try {remoteProfiles.put(id,remotes.read(id));}
@@ -120,11 +124,20 @@ public final class FileManagerModule implements ModuleV1 {
 
     LinearLayout header = new LinearLayout(activity);
     header.setGravity(Gravity.CENTER_VERTICAL);
-    TextView title = label("FILE MANAGER", 17, TEXT);
+    TextView title = label(pickMode==null?"FILE MANAGER":("save".equals(pickMode)?"SAVE IN FILES":"OPEN FROM FILES"), 17, TEXT);
     title.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
     header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
     header.addView(chip("↑ UP", this::goUp), new LinearLayout.LayoutParams(dp(58), dp(30)));
     root.addView(header);
+    if("save".equals(pickMode)){
+      LinearLayout filename=new LinearLayout(activity);
+      saveName=field("");saveName.setSingleLine(true);
+      saveName.setShowSoftInputOnFocus(activity.getResources().getConfiguration().orientation!=android.content.res.Configuration.ORIENTATION_LANDSCAPE);saveName.setHint("Filename");
+      saveName.setText(activity.getIntent().getStringExtra("filename"));
+      filename.addView(saveName,new LinearLayout.LayoutParams(0,-2,1));
+      saveThere=chip("SAVE HERE",this::pickName);filename.addView(saveThere);
+      root.addView(filename);
+    }
 
     HorizontalScrollView rootScroll = new HorizontalScrollView(activity);
     rootScroll.setHorizontalScrollBarEnabled(false);
@@ -144,6 +157,7 @@ public final class FileManagerModule implements ModuleV1 {
 
     searchField = field("");
     searchField.setSingleLine(true);
+    if(pickMode!=null)searchField.setShowSoftInputOnFocus(activity.getResources().getConfiguration().orientation!=android.content.res.Configuration.ORIENTATION_LANDSCAPE);
     searchField.setHint("Search files and folders, including subfolders");
     searchField.setContentDescription("Search names in this folder and subfolders");
     searchField.addTextChangedListener(new android.text.TextWatcher(){
@@ -227,6 +241,7 @@ public final class FileManagerModule implements ModuleV1 {
   }
 
   private void listCurrentDrive(org.json.JSONObject profile) {
+    if(saveThere!=null)saveThere.setEnabled(false);
     resetSearch();
     final int ticket = ++listing;
     final String folderId = driveIds.get(driveIds.size() - 1);
@@ -290,6 +305,7 @@ public final class FileManagerModule implements ModuleV1 {
   }
 
   private void listRemote(org.json.JSONObject profile, String path) {
+    if(saveThere!=null)saveThere.setEnabled(false);
     resetSearch();
     final int ticket = ++listing;
     final String id = rootKey;
@@ -311,12 +327,13 @@ public final class FileManagerModule implements ModuleV1 {
             try { if (!remoteProfiles.containsKey(id)) { remotes.save(id,profile); remoteProfiles.put(id,profile); } }
             catch(Exception e) { setStatus("Could not save folder: "+e.getMessage(),RED); return; }
             if (remoteBase == null) remoteBase = real;
+            if(saveThere!=null)saveThere.setEnabled(true);
             remotePath = real; rebuildRoots();
             pathText.setText(profile.optString("user")+"@"+profile.optString("host")+" · "+real);
             searchField.setEnabled(true);
             for(FolderSearch.Entry entry:rows)entriesList.addView(remoteRow(profile,entry,""));
             if(rows.isEmpty())entriesList.addView(note("This folder is empty."));
-            setStatus(rows.size()+" entries · Tap a file to save a copy",MUTED);
+            setStatus(rows.size()+(pickMode==null?" entries · Tap a file to save a copy":" entries"),MUTED);
           });
         });
       } catch(RemoteFolders.UnknownKey first) {
@@ -340,6 +357,7 @@ public final class FileManagerModule implements ModuleV1 {
   }
 
   private void chooseDownload(org.json.JSONObject profile,String path,String name) {
+    if(pickMode!=null){pick(EditorStorage.remote(rootKey,path),true);return;}
     downloadProfile=profile; downloadPath=path; downloadKind="sftp";
     activity.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
         .addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream")
@@ -382,6 +400,7 @@ public final class FileManagerModule implements ModuleV1 {
     for(Map.Entry<String,org.json.JSONObject> item:remoteProfiles.entrySet()){
       org.json.JSONObject profile=item.getValue();
       final boolean drive="google".equals(profile.optString("type"));
+      if(pickMode!=null && drive)continue;
       final String title=drive?profile.optString("account")+" · Google Drive"
           :profile.optString("user")+"@"+profile.optString("host")+":"+profile.optString("folder");
       View source=rootChip(title,item.getKey());
@@ -416,7 +435,7 @@ public final class FileManagerModule implements ModuleV1 {
     frame.setColor(CYAN);
     frame.setStroke(dp(1), 0xff000000);
     button.setBackground(frame);
-    button.setOnClickListener(v -> addLocation());
+    button.setOnClickListener(v -> {if(pickMode!=null)configureRemote();else addLocation();});
     return button;
   }
 
@@ -544,6 +563,7 @@ public final class FileManagerModule implements ModuleV1 {
   }
 
   private void open(File directory) {
+    if(saveThere!=null)saveThere.setEnabled(false);
     resetSearch();
     final int ticket = ++listing;
     actionsRow.setVisibility(View.VISIBLE);
@@ -596,6 +616,7 @@ public final class FileManagerModule implements ModuleV1 {
           return;
         }
         searchField.setEnabled(true);
+        if(saveThere!=null)saveThere.setEnabled(true);
         entries = listed;
         current = directory;
         lastPaths.put(rootKey, directory);
@@ -740,11 +761,44 @@ public final class FileManagerModule implements ModuleV1 {
   }
 
   private void openFile(File file) {
+    if(pickMode!=null){pick(Uri.fromFile(file),true);return;}
     if (isPdf(file)) openPdf(file);
     else if (FileOps.isText(file)) viewText(file);
     else details(file);
   }
 
+  private void pickName(){
+    String name=saveName.getText().toString().trim();
+    if(name.isEmpty()||name.equals(".")||name.equals("..")||name.contains("/")||name.indexOf(0)>=0){saveName.setError("Enter a filename");return;}
+    if(rootKey.startsWith("sftp-")){
+      if(remotePath==null)return;
+      String path=(remotePath.endsWith("/")?remotePath:remotePath+"/")+name;
+      Uri chosen=EditorStorage.remote(rootKey,path);
+      final int ticket=listing;
+      org.json.JSONObject profile=remoteProfiles.get(rootKey);
+      remoteWorker.execute(()->{
+        try{RemoteFolders.connect(profile,ch->{
+          boolean exists=true;
+          try{if(ch.stat(RemoteFolders.literal(path)).isDir())throw new java.io.IOException("Choose a file, not a directory");}
+          catch(com.jcraft.jsch.SftpException e){if(e.id!=2)throw e;exists=false;}
+          final boolean replace=exists;main.post(()->{if(activity!=null&&listing==ticket)pick(chosen,replace);});
+        });}catch(Exception e){main.post(()->{if(activity!=null&&listing==ticket)setStatus(e.getMessage(),RED);});}
+      });
+    }else if(current!=null){
+      File target=new File(current,name);
+      if(target.isDirectory()){saveName.setError("Choose a file, not a directory");return;}
+      pick(Uri.fromFile(target),target.exists());
+    }
+  }
+  private void pick(Uri uri,boolean exists){
+    Runnable finish=()->{
+      activity.setResult(Activity.RESULT_OK,new Intent().putExtra("tpFile",uri.toString()));
+      activity.finish();
+    };
+    if("save".equals(pickMode)&&exists)new AlertDialog.Builder(activity).setTitle("Replace "+uri.getLastPathSegment()+"?")
+        .setNegativeButton("Cancel",null).setPositiveButton("Replace",(d,w)->finish.run()).show();
+    else finish.run();
+  }
   private static boolean isPdf(File file) {
     return file.isFile() && file.getName().toLowerCase(Locale.US).endsWith(".pdf");
   }

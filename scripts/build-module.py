@@ -20,8 +20,12 @@ name,mid,entry,min_app,min_sdk=modules[args.module]
 # Vendored pure-Java libraries (for example the ZXing QR codec) are linked into the
 # module DEX because a downloaded module cannot rely on host-only classes.
 libs=sorted((root/f'modules/{mid}/libs').glob('*.jar'))
+sources=list((root/f'modules/{mid}/src').rglob('*.java'))
+if args.module=='docs':
+ libs+=sorted((root/'modules/mod8/libs').glob('*.jar'))
+ sources.extend(next((root/'modules/mod8/src').rglob(n)) for n in ['EditorStorage.java','RemoteFolders.java'])
 build=root/f'modules/{mid}/build/package-{args.version}';build.mkdir(parents=True,exist_ok=True);compiled=build/'classes';compiled.mkdir(exist_ok=True)
-subprocess.run([str(java/'bin/javac'),'-source','8','-target','8','-Xlint:-options','-classpath',os.pathsep.join([str(sdk/'platforms/android-37.0/android.jar'),str(classes),*map(str,libs)]),'-d',str(compiled),*map(str,(root/f'modules/{mid}/src').rglob('*.java'))],check=True)
+subprocess.run([str(java/'bin/javac'),'-source','8','-target','8','-Xlint:-options','-classpath',os.pathsep.join([str(sdk/'platforms/android-37.0/android.jar'),str(classes),*map(str,libs)]),'-d',str(compiled),*map(str,sources)],check=True)
 jar=build/'module.jar'
 with zipfile.ZipFile(jar,'w',zipfile.ZIP_DEFLATED) as z:
  for file in compiled.rglob('*.class'):z.write(file,file.relative_to(compiled).as_posix())
@@ -42,7 +46,7 @@ with zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as z:
    page=page.replace(marker,(assets/name).read_text())
   z.writestr('terminal.html',page.replace('__FONT__',base64.b64encode((assets/'mono.woff2').read_bytes()).decode()))
   for licence in assets.glob('LICENSE-*'):z.write(licence,'LICENSES/'+licence.name)
- if args.module=='files':
+ if args.module in ('files','docs'):
   for license_file in (root/'modules/mod8/libs').glob('LICENSE*.txt'):z.write(license_file,'LICENSES/'+license_file.name)
  if args.module=='god':
   with zipfile.ZipFile(releases/'GOD-1.0.0.oTrail0') as old:z.writestr('studio.json',old.read('studio.json'))
@@ -56,12 +60,12 @@ notes={'god':'Three-column landscape controls; existing GOD settings, drafts, so
        'logger':'Host-observed module lifecycle, task and crash log with searchable UI, error filter and text export.',
        'reports':'Interactive daily, weekly, monthly and custom trail reports with distance cards, a tappable activity chart and derived insights from recorded GPS data.',
        'pop3':'Multi-mailbox POP3 client with an offline inbox per account, encrypted transport and automatic sync whenever the module opens.',
-       'files':'Opening a phone folder without All files access now offers Android storage settings.',
+       'files':'Integrated TP open and save picker for local, Debian and configured SFTP folders.',
        'phone':'Activation requests the default phone role, followed by outstanding phone and notification permissions. Includes system call controls.',
        'sms':'Activation requests the default SMS role, followed by outstanding messaging and notification permissions.',
        'browser':'Independent browser tabs, remembered developer panel visibility, and disk flush for persistent site cookies.',
        'opay':'Screenshots enabled in UPI-Pe. The payment form identifies names supplied by scanned QRs.',
-       'docs':'TP editor with configurable fonts, line spacing and a persistent hardware-keyboard Debian terminal on the left in landscape.'}[args.module]
+       'docs':'Open, Save and Save As use FILES for documents, notes and scripts. Supports local, Debian and saved SFTP locations. Requires active FILES 1.3.0 or later.'}[args.module]
 release=dict(manifest,url='https://raw.githubusercontent.com/viskie/oTrail0/main/modules/releases/'+output.name,sha256=hashlib.sha256(output.read_bytes()).hexdigest(),sizeBytes=output.stat().st_size,notes=notes)
 if args.module=='god':
  previous=next(item for item in catalog['versions'] if item['id']=='mod1');release.update(installSalt=previous['installSalt'],installHash=previous['installHash'])

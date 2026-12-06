@@ -1,10 +1,6 @@
 # TP — Word documents and source code (module `mod13`)
 
-TP (formerly DOCS) is an offline editor for `.docx` documents and plain-text source files. It
-runs entirely inside oTraiL: no account, no network request, no cloud
-conversion and no telemetry. Files are read from and written to the document
-URI that the user picks through Android's system file picker. Recent entries
-hold only the URI and display name in the module's private preferences.
+TP opens and saves Word documents, notes and scripts through FILES 1.3.0 or later. Activate FILES for phone storage, Debian, app data and configured SSH/SFTP folders. Normal Save writes back to the opened file. Save As chooses a new destination. TP offers its private notes folder when FILES is unavailable. Existing Android document grants remain usable through Recents.
 
 Requires host **0.4.42 (65)**. Minimum Android 11 (SDK 30).
 
