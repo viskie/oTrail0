@@ -269,9 +269,8 @@ void search() {
         new LinearLayout.LayoutParams(-1, dp(235))
     );
 
-    View keyboard = KeyboardHost.attach(activity, query);
+    View keyboard = KeyboardHost.attach(activity, query, root);
     if (keyboard != null) {
-      root.addView(keyboard);
       // Let results give up space to the keyboard on shorter displays.
       scroll.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(80), 1));
       query.requestFocus();

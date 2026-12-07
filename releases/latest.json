@@ -1,8 +1,8 @@
 {
-  "versionCode": 80,
-  "versionName": "0.5.6",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.6-debug.apk",
-  "sha256": "c865e8afc6dfd25c91c0c0fc46a8c72a1ec83c32510e09c002b4e97af54b7fe4",
-  "sizeBytes": 42597611,
-  "notes": "In-app KB keyboard helper (KeyboardHost.attach) disables stock IME and renders KB inline; build.md documents signing keys, catalogue, in-app update procedure and version bump rule."
+  "versionCode": 81,
+  "versionName": "0.5.7",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.7-debug.apk",
+  "sha256": "cd98111a70a20456210615a6fef1a1f0d9d4ce132bc1f9efda58cc6548f209a6",
+  "sizeBytes": 42601707,
+  "notes": "KB keyboard now anchors at the bottom of the screen instead of inline; app content shrinks to make room."
 }

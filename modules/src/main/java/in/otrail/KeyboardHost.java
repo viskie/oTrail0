@@ -46,6 +46,15 @@ final class KeyboardHost {
    * Returns the keyboard view on success, or null if the KB module is unavailable.
    */
   static View attach(Activity activity, EditText field) {
+    return attach(activity, field, null);
+  }
+
+  /**
+   * Embed the active KB module keyboard at the bottom of the screen (not inline), disabling the
+   * stock soft keyboard. The app content above shrinks to make room. Pass a container to anchor
+   * inside it; otherwise the activity's content view is used.
+   */
+  static View attach(Activity activity, EditText field, android.view.ViewGroup container) {
     if (activity == null || field == null) return null;
     try {
       View keyboard = create(activity, new KeyboardV1.Target() {
@@ -61,6 +70,33 @@ final class KeyboardHost {
         }
       });
       field.setShowSoftInputOnFocus(false);
+      android.view.ViewGroup host = container != null ? container
+          : (android.view.ViewGroup) activity.findViewById(android.R.id.content);
+      if (host != null && keyboard.getParent() == null) {
+        android.view.ViewGroup.LayoutParams params;
+        if (host instanceof android.widget.FrameLayout) {
+          params = new android.widget.FrameLayout.LayoutParams(
+              android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+              android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+              android.view.Gravity.BOTTOM);
+        } else {
+          params = new android.view.ViewGroup.LayoutParams(
+              android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+              android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        host.addView(keyboard, params);
+        // Shrink the existing content above the keyboard.
+        if (host.getChildCount() >= 2) {
+          final android.view.View content = host.getChildAt(0);
+          keyboard.post(() -> {
+            int h = keyboard.getMeasuredHeight();
+            if (h <= 0) h = keyboard.getHeight();
+            if (h > 0 && content != null) content.setPadding(
+                content.getPaddingLeft(), content.getPaddingTop(),
+                content.getPaddingRight(), h);
+          });
+        }
+      }
       return keyboard;
     } catch (Exception | LinkageError unavailable) {
       android.util.Log.d("KeyboardHost", "KB module unavailable", unavailable);
