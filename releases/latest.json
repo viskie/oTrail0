@@ -2,7 +2,7 @@
   "versionCode": 75,
   "versionName": "0.5.1",
   "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.1-debug.apk",
-  "sha256": "5f6ccf65c0c78a8dda8a82963ccc3e9105877bc6d72ac47e219e1ec0944e2def",
+  "sha256": "103572a3338d88b356c642dd2bfd625e78b9dc4ea4a55326eabe2e0023a68142",
   "sizeBytes": 42478530,
   "notes": "Resonations recordings can be copied to persistent folder; KB 1.0.0 and Debian Shell 2.1.15 module. Autocomplete appends suffix only."
 }
