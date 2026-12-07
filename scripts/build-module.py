@@ -67,7 +67,7 @@ notes={'god':'Three-column landscape controls; existing GOD settings, drafts, so
        'browser':'Independent tabs, desktop Firefox user agent for all requests, compact toolbar/dev tools, and persistent cookies.',
        'opay':'Screenshots enabled in UPI-Pe. The payment form identifies names supplied by scanned QRs.',
        'docs':'Single-page editor and terminal settings with 5–50 px font dropdowns, line spacing, terminal visibility and pane width.',
-       'kb':'Debian Shell keypad extracted as a reusable KB module with the host IME, live test field, keyboard settings shortcut and persistent compact rows.'}[args.module]
+       'kb':'Fast two-thumb typing: key gaps select the nearest key, overlapping presses type in touch-down order, and backspace repeat follows its own finger.'}[args.module]
 release=dict(manifest,url='https://raw.githubusercontent.com/viskie/oTrail0/main/modules/releases/'+output.name,sha256=hashlib.sha256(output.read_bytes()).hexdigest(),sizeBytes=output.stat().st_size,notes=notes)
 if args.module=='god':
  previous=next(item for item in catalog['versions'] if item['id']=='mod1');release.update(installSalt=previous['installSalt'],installHash=previous['installHash'])

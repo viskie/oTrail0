@@ -90,7 +90,7 @@ public final class KeyboardModule implements ModuleV1,KeyboardV1 {
   @Override public View createKeyboard(Context context,Target target){
     this.context=context;
     caps=false;symbols=false;ctrl=false;
-    LinearLayout panel=new LinearLayout(context);
+    LinearLayout panel=new TouchPanel(context);
     panel.setOrientation(LinearLayout.VERTICAL);
     panel.setPadding(dp(context,3),dp(context,2),dp(context,3),dp(context,2));
     GradientDrawable background=new GradientDrawable();
@@ -105,7 +105,7 @@ public final class KeyboardModule implements ModuleV1,KeyboardV1 {
     return panel;
   }
 
-  @Override public void close(){context=null;rows=null;}
+  @Override public void close(){stopRepeat();context=null;rows=null;}
 
   private void build(Target target){
     if(rows==null)return;
@@ -232,23 +232,75 @@ public final class KeyboardModule implements ModuleV1,KeyboardV1 {
         android.content.res.ColorStateList.valueOf(kind==KEY_NORMAL?0x33000000:0x55ffffff),
         frame,null));
     key.setSoundEffectsEnabled(false);
-    key.setOnTouchListener((view,event)->{
-      int eventAction=event.getActionMasked();
-      if(eventAction==MotionEvent.ACTION_DOWN){
-        view.setPressed(true);
-        if(haptic())view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-        try{action.run();}catch(Throwable error){android.util.Log.w("oTraiL-KB","key failed",error);}
-        if("⌫".equals(label))startRepeat(view,action);
-        return true;
-      }
-      if(eventAction==MotionEvent.ACTION_UP||eventAction==MotionEvent.ACTION_CANCEL){
-        view.setPressed(false);stopRepeat();return true;
-      }
-      return true;
-    });
+    key.setOnClickListener(view->action.run());
     LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-1,weight);
     params.setMargins(dp(context,1),dp(context,1),dp(context,1),dp(context,1));
     row.addView(key,params);
+  }
+
+  /** Resolve each new finger against the actual key bounds, including their gutters. */
+  private final class TouchPanel extends LinearLayout {
+    private final android.util.SparseArray<Button> held=new android.util.SparseArray<>();
+    private int repeatPointer=-1;
+    TouchPanel(Context context){super(context);}
+
+    @Override public boolean onInterceptTouchEvent(MotionEvent event){return true;}
+
+    private Button nearest(float x,float y){
+      LinearLayout grid=(LinearLayout)getChildAt(0);
+      // Modifier actions can replace the rows between two downs in the same frame.
+      if(grid.isLayoutRequested() && grid.getWidth()>0){
+        grid.measure(MeasureSpec.makeMeasureSpec(grid.getWidth(),MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));
+        grid.layout(grid.getLeft(),grid.getTop(),grid.getRight(),grid.getTop()+grid.getMeasuredHeight());
+      }
+      x-=grid.getLeft();y-=grid.getTop();
+      Button best=null;
+      float bestDistance=Float.POSITIVE_INFINITY;
+      for(int i=0;i<grid.getChildCount();i++){
+        LinearLayout row=(LinearLayout)grid.getChildAt(i);
+        for(int j=0;j<row.getChildCount();j++){
+          Button key=(Button)row.getChildAt(j);
+          float distance=KeyGeometry.distanceSquared(x-row.getLeft(),y-row.getTop(),
+              key.getLeft(),key.getTop(),key.getRight(),key.getBottom());
+          if(distance<bestDistance){best=key;bestDistance=distance;}
+        }
+      }
+      return best;
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent event){
+      int action=event.getActionMasked(), index=event.getActionIndex(), id=event.getPointerId(index);
+      if(action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN){
+        if(action==MotionEvent.ACTION_DOWN)clearTouches();
+        getParent().requestDisallowInterceptTouchEvent(true);
+        Button key=nearest(event.getX(index),event.getY(index));
+        if(key!=null){
+          held.put(id,key);
+          key.setPressed(true);
+          if(haptic())key.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+          key.performClick();
+          if("⌫".contentEquals(key.getText())){
+            repeatPointer=id;
+            startRepeat(key,()->key.performClick());
+          }
+        }
+      }else if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP){
+        Button key=held.get(id);
+        held.remove(id);
+        if(key!=null && held.indexOfValue(key)<0)key.setPressed(false);
+        if(repeatPointer==id){stopRepeat();repeatPointer=-1;}
+      }else if(action==MotionEvent.ACTION_CANCEL)clearTouches();
+      return true;
+    }
+
+    private void clearTouches(){
+      if(repeatPointer!=-1)stopRepeat();
+      repeatPointer=-1;
+      for(int i=0;i<held.size();i++)held.valueAt(i).setPressed(false);
+      held.clear();
+    }
+    @Override protected void onDetachedFromWindow(){clearTouches();super.onDetachedFromWindow();}
   }
 
   private Runnable repeat;
