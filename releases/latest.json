@@ -1,8 +1,8 @@
 {
-  "versionCode": 71,
-  "versionName": "0.4.48",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.4.48-debug.apk",
-  "sha256": "007114d2b47271064f83d15577b6a90d53842e04167ef77a33f86328b2beef07",
-  "sizeBytes": 43312366,
-  "notes": "Restore original map toolbar artwork and fit all icons on narrow maps. Compact shared buttons use 10 sp bold sans-serif, 22 dp faces, zero vertical padding, 14 dp corner radius and a two-pixel neon glow."
+  "versionCode": 72,
+  "versionName": "0.4.49",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.4.49-debug.apk",
+  "sha256": "97bd108e649d1f23add42e1879dc9bcecdea598d7fd689162552066a591eaad5",
+  "sizeBytes": 43313922,
+  "notes": "Shared buttons use the FILES tab padding of 12 dp horizontally and 6 dp vertically. The border follows the measured button bounds. The floating notes pencil has a dedicated 44 dp square face."
 }

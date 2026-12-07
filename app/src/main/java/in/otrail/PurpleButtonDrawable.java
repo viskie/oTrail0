@@ -8,9 +8,6 @@ public final class PurpleButtonDrawable extends Drawable {
   private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final RectF rim = new RectF();
   private int alpha = 255;
-  private final boolean compact;
-  public PurpleButtonDrawable(){ this(true); }
-  public PurpleButtonDrawable(boolean compact){ this.compact=compact; }
   @Override public boolean isStateful() { return true; }
   @Override protected boolean onStateChange(int[] state) { invalidateSelf(); return true; }
   @Override public void draw(Canvas canvas) {
@@ -24,8 +21,6 @@ public final class PurpleButtonDrawable extends Drawable {
     rim.set(getBounds()); rim.inset(halo+0.5f,halo+0.5f);
     if(rim.isEmpty())return;
     float density=canvas.getDensity()>0 ? canvas.getDensity()/160f : 1f;
-    float faceHeight=UiConfig.BUTTON_MIN_HEIGHT_DP*density - 2*(halo+0.5f);
-    if(compact && faceHeight>0 && rim.height()>faceHeight)rim.inset(0,(rim.height()-faceHeight)/2f);
     float radius=Math.min(rim.height()/2f,UiConfig.BUTTON_RADIUS_DP*density);
     paint.setStyle(Paint.Style.STROKE);
     for(int layer=2;layer>=1;layer--){

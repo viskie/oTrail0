@@ -104,4 +104,4 @@ App-level multi-device playback is best effort, not guaranteed sample-synchronis
 
 The base app, TP, Debian Shell and Browser use the button settings in `UiConfig.java`. Set `BUTTON_FACE`, `BUTTON_ACTIVE_FILL`, `BUTTON_BORDER` and `BUTTON_LABEL` for the normal and active palette. `BUTTON_FONT`, `BUTTON_FONT_STYLE` and `BUTTON_SIZE_SP` control labels. Horizontal padding and minimum height use dp. `BUTTON_GLOW_PX` controls the halo outside the rim in physical pixels (default 2), independent of screen density. Rebuild the host APK to apply changes.
 
-The compact preset uses 10 sp bold sans-serif labels, a 22 dp face, 12 dp horizontal insets and a 14 dp corner radius capped at half the face height. Text buttons have zero vertical padding and exclude font padding. The map toolbar and hamburger retain their dedicated icon drawables.
+The compact preset uses 10 sp bold sans-serif labels, a content-sized face, 12 dp horizontal and 6 dp vertical insets and a 14 dp corner radius capped at half the face height. Text buttons include the font metrics in their measured height. The map toolbar and hamburger retain their dedicated icon drawables.

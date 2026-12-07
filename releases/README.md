@@ -1,5 +1,9 @@
 # Installable builds
 
+## 0.4.49 — 2026-12-07
+
+Shared buttons use the FILES tab padding of 12 dp horizontally and 6 dp vertically. The border follows the measured button bounds. The floating notes pencil has a dedicated 44 dp square face.
+
 ## 0.4.48 — 2026-12-07
 
 Restore original map toolbar artwork and fit all icons on narrow maps. Compact shared buttons use 10 sp bold sans-serif, 22 dp faces, zero vertical padding, 14 dp corner radius and a two-pixel neon glow.

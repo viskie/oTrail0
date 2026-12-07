@@ -33,11 +33,11 @@ final class MapMenu extends FrameLayout {
   }
   private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
   private void add(String label,int icon,int iconColor,Runnable action){
-    LinearLayout row=new LinearLayout(activity);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(UiConfig.BUTTON_HORIZONTAL_PADDING_DP),0,dp(UiConfig.BUTTON_HORIZONTAL_PADDING_DP),0);row.setContentDescription(label);row.setFocusable(true);
+    LinearLayout row=new LinearLayout(activity);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(UiConfig.BUTTON_HORIZONTAL_PADDING_DP),dp(UiConfig.BUTTON_VERTICAL_PADDING_DP),dp(UiConfig.BUTTON_HORIZONTAL_PADDING_DP),dp(UiConfig.BUTTON_VERTICAL_PADDING_DP));row.setContentDescription(label);row.setFocusable(true);
     row.setBackground(new PurpleButtonDrawable());
     ImageView image=new ImageView(activity);image.setImageResource(icon);image.setColorFilter(iconColor);image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);LinearLayout.LayoutParams imageSize=new LinearLayout.LayoutParams(dp(28),dp(28));imageSize.setMargins(0,0,dp(10),0);row.addView(image,imageSize);
     TextView text=new TextView(activity);text.setText(label);AppStyle.text(text);text.setTextColor(UiConfig.BUTTON_LABEL);text.setTextSize(UiConfig.BUTTON_SIZE_SP);text.setTypeface(Typeface.create(UiConfig.BUTTON_FONT,UiConfig.BUTTON_FONT_STYLE));text.setShadowLayer(dp(3),0,dp(1),Color.BLACK);row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
-    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(UiConfig.BUTTON_MIN_HEIGHT_DP));p.setMargins(0,dp(2),0,dp(2));panel.addView(row,p);row.setOnClickListener(v->{closeIfOpen();action.run();});
+    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(2),0,dp(2));panel.addView(row,p);row.setOnClickListener(v->{closeIfOpen();action.run();});
   }
   boolean closeIfOpen(){if(shade.getVisibility()!=VISIBLE)return false;shade.setVisibility(GONE);return true;}
   @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);if(shade.getChildCount()>0){View child=shade.getChildAt(0);LayoutParams p=(LayoutParams)child.getLayoutParams();p.width=Math.min(dp(260),Math.round(w*.82f));child.setLayoutParams(p);}}

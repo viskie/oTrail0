@@ -19,7 +19,7 @@ public static void button(Button b, int emphasis) {
     b.setTypeface(Typeface.create(BUTTON_FONT, BUTTON_FONT_STYLE));
     b.setTextSize(BUTTON_SIZE_SP);
     b.setSingleLine(true);
-    b.setIncludeFontPadding(false);
+    b.setIncludeFontPadding(true);
     b.setEllipsize(android.text.TextUtils.TruncateAt.END);
     b.setLetterSpacing(.01f);
     b.setStateListAnimator(null);
@@ -43,9 +43,9 @@ public static void button(Button b, int emphasis) {
 
     b.setPadding(
         dp(b, BUTTON_HORIZONTAL_PADDING_DP),
-        0,
+        dp(b, BUTTON_VERTICAL_PADDING_DP),
         dp(b, BUTTON_HORIZONTAL_PADDING_DP),
-        0
+        dp(b, BUTTON_VERTICAL_PADDING_DP)
     );
 
     b.setTextColor(

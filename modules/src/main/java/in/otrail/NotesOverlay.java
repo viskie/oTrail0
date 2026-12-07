@@ -55,13 +55,16 @@ final class NotesOverlay implements Application.ActivityLifecycleCallbacks {
     if (existing != null) return;
     Button note = new Button(a);
     note.setTag(TAG);
+    note.setTag(R.id.preserve_overlay_shape,Boolean.TRUE);
+    note.setGravity(Gravity.CENTER);
+    note.setIncludeFontPadding(false);
     note.setText("✎");
     note.setTextSize(22);
     note.setPadding(0, 0, 0, 0);
     note.setContentDescription("Quick note. Drag to move. Hold to configure visibility.");
     android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
     bg.setColor(0xeb102126);
-    bg.setCornerRadius(100);
+    bg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
     bg.setStroke(2, 0xff42e2da);
     note.setBackgroundTintList(null);
     note.setBackground(bg);
