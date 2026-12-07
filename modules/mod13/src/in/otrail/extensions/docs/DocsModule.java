@@ -185,14 +185,14 @@ public final class DocsModule implements ModuleV1 {
     }
     boolean show=wide&&prefs().getBoolean("ttyEnabled",true);
     if(show&&terminal==null){
-      terminal=new TpTerminal(activity,host,prefs().getInt("ttyFont",12));
+      terminal=new TpTerminal(activity,host,terminalPixels());
       shellLayout.addView(terminal,0,new LinearLayout.LayoutParams(0,-1,1f));
     }else if(!show&&terminal!=null){shellLayout.removeView(terminal);terminal.dispose();terminal=null;}
     if(show){
       int width=prefs().getInt("ttyWidth",28);
       terminal.setLayoutParams(new LinearLayout.LayoutParams(0,-1,width));
       window.setLayoutParams(new LinearLayout.LayoutParams(0,-1,100-width));
-      terminal.setFont(prefs().getInt("ttyFont",12));
+      terminal.setFont(terminalPixels());
     }else window.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1));
     editorAppearance();
   }
@@ -202,23 +202,95 @@ public final class DocsModule implements ModuleV1 {
     String family=prefs().getString("editorFamily","Default");
     if("Default".equals(family))family=doc?"sans-serif-condensed":"monospace";
     input.setTypeface(Typeface.create(family,Typeface.NORMAL));
-    input.setTextSize(prefs().getInt("editorSize",doc?15:14));
+    input.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,editorPixels());
     input.setLineSpacing(0,prefs().getInt("leading",100)/100f);
-    if(gutter!=null){gutter.setTextSize(prefs().getInt("editorSize",14));gutter.setLineSpacing(0,prefs().getInt("leading",100)/100f);}
+    if(gutter!=null){gutter.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,editorPixels());gutter.setLineSpacing(0,prefs().getInt("leading",100)/100f);}
   }
-  private void cfg(){
-    String[] items={"Editor typeface","Editor font size","Line spacing","Landscape terminal · "+(prefs().getBoolean("ttyEnabled",true)?"on":"off"),"Terminal width","Terminal font size"};
-    chooser("TP settings",items,i->{
-      if(i==0){String[] fonts={"Default","monospace","sans-serif","serif"};
-        chooser("Editor typeface",fonts,n->{prefs().edit().putString("editorFamily",fonts[n]).apply();editorAppearance();});}
-      else if(i==3){prefs().edit().putBoolean("ttyEnabled",!prefs().getBoolean("ttyEnabled",true)).apply();updatePane();}
-      else{
-        int[] choices=i==2?new int[]{100,115,130,150}:i==4?new int[]{20,24,28,32,40,50}:new int[]{10,12,14,15,16,18,20,24};
-        String key=i==2?"leading":i==4?"ttyWidth":i==5?"ttyFont":"editorSize";
-        String[] labels=new String[choices.length];for(int j=0;j<labels.length;j++)labels[j]=choices[j]+(i==2||i==4?"%":" sp");
-        chooser(items[i],labels,n->{prefs().edit().putInt(key,choices[n]).apply();updatePane();});
+  private static int fontRange(int pixels) {
+    return Math.max(5, Math.min(50, pixels));
+  }
+
+  private int editorPixels() {
+    int previous = prefs().getInt("editorSize", "docx".equals(mode) ? 15 : 14);
+    return fontRange(prefs().getInt("editorPx", Math.round(sp(previous))));
+  }
+
+  private int terminalPixels() {
+    float density = activity.getResources().getDisplayMetrics().density;
+    return fontRange(prefs().getInt("terminalPx", Math.round(prefs().getInt("ttyFont",12)*density)));
+  }
+
+  private android.widget.Spinner selector(LinearLayout form, String caption, String[] values, int selected) {
+    LinearLayout row = new LinearLayout(activity);
+    row.setGravity(Gravity.CENTER_VERTICAL);
+    TextView name = label(caption, 14, TEXT);
+    row.addView(name, new LinearLayout.LayoutParams(0,-2,1));
+    android.widget.Spinner dropdown = new android.widget.Spinner(activity, android.widget.Spinner.MODE_DROPDOWN);
+    dropdown.setId(View.generateViewId());
+    name.setLabelFor(dropdown.getId());
+    android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<String>(
+        activity, android.R.layout.simple_spinner_item, values) {
+      @Override public View getView(int position, View recycled, android.view.ViewGroup parent) {
+        TextView value = (TextView) super.getView(position,recycled,parent);
+        value.setTextColor(TEXT); value.setTextSize(14);
+        return value;
       }
-    });
+      @Override public View getDropDownView(int position, View recycled, android.view.ViewGroup parent) {
+        TextView value = (TextView) super.getDropDownView(position,recycled,parent);
+        value.setTextColor(TEXT); value.setTextSize(14);
+        value.setBackgroundColor(position==dropdown.getSelectedItemPosition()?BORDER:SURFACE_ALT);
+        return value;
+      }
+    };
+    adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+    dropdown.setAdapter(adapter);dropdown.setSelection(Math.max(0,selected));
+    dropdown.setPopupBackgroundDrawable(panel(SURFACE_ALT,BORDER,8));
+    dropdown.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffc99aff));
+    row.addView(dropdown,new LinearLayout.LayoutParams(dp(130),dp(44)));
+    form.addView(row);
+    return dropdown;
+  }
+
+  private void cfg() {
+    LinearLayout form = new LinearLayout(activity);
+    form.setOrientation(LinearLayout.VERTICAL);
+    form.addView(label("EDITOR",11,ACCENT));
+    String[] families = {"Default","monospace","sans-serif","serif"};
+    android.widget.Spinner family = selector(form,"Typeface",new String[]{"Default","Monospace","Sans serif","Serif"},
+        java.util.Arrays.asList(families).indexOf(prefs().getString("editorFamily","Default")));
+    String[] pixels = new String[46];
+    for(int i=0;i<pixels.length;i++) pixels[i]=(i+5)+" px";
+    android.widget.Spinner size = selector(form,"Font size",pixels,editorPixels()-5);
+    java.util.List<Integer> spacing = java.util.Arrays.asList(100,115,130,150);
+    android.widget.Spinner leading = selector(form,"Line spacing",new String[]{"100%","115%","130%","150%"},
+        spacing.indexOf(prefs().getInt("leading",100)));
+    TextView section=label("LANDSCAPE TERMINAL",11,ACCENT);
+    section.setPadding(0,dp(12),0,0);form.addView(section);
+    android.widget.Switch enabled = new android.widget.Switch(activity);
+    enabled.setText("Show terminal"); enabled.setTextColor(TEXT); enabled.setTextSize(14);
+    enabled.setChecked(prefs().getBoolean("ttyEnabled",true));
+    form.addView(enabled,new LinearLayout.LayoutParams(-1,dp(44)));
+    java.util.List<Integer> widths = java.util.Arrays.asList(20,24,28,32,40,50);
+    android.widget.Spinner width = selector(form,"Pane width",new String[]{"20%","24%","28%","32%","40%","50%"},
+        widths.indexOf(prefs().getInt("ttyWidth",28)));
+    android.widget.Spinner terminalSize = selector(form,"Font size",pixels,terminalPixels()-5);
+    Runnable toggle = () -> {
+      width.setEnabled(enabled.isChecked());terminalSize.setEnabled(enabled.isChecked());
+      ((View)width.getParent()).setAlpha(enabled.isChecked()?1f:0.5f);
+      ((View)terminalSize.getParent()).setAlpha(enabled.isChecked()?1f:0.5f);
+    };
+    enabled.setOnCheckedChangeListener((v,checked)->toggle.run());toggle.run();
+    ScrollView scroll=new ScrollView(activity);scroll.addView(form);
+    scroll.setPadding(dp(16),dp(8),dp(16),0); scroll.setBackgroundColor(SURFACE);
+    new AlertDialog.Builder(activity).setTitle("TP settings").setView(scroll)
+        .setNegativeButton("Cancel",null).setPositiveButton("Apply",(dialog,which)->{
+          prefs().edit().putString("editorFamily",families[family.getSelectedItemPosition()])
+              .putInt("editorPx",size.getSelectedItemPosition()+5)
+              .putInt("leading",spacing.get(leading.getSelectedItemPosition()))
+              .putBoolean("ttyEnabled",enabled.isChecked()).putInt("ttyWidth",widths.get(width.getSelectedItemPosition()))
+              .putInt("terminalPx",terminalSize.getSelectedItemPosition()+5).apply();
+          updatePane();
+        }).show();
   }
   @Override public boolean backPressed() {
     if (findBar != null && findBar.getVisibility() == View.VISIBLE) {

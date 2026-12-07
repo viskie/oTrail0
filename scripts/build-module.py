@@ -65,7 +65,7 @@ notes={'god':'Three-column landscape controls; existing GOD settings, drafts, so
        'sms':'Activation requests the default SMS role, followed by outstanding messaging and notification permissions.',
        'browser':'Independent browser tabs, remembered developer panel visibility, and disk flush for persistent site cookies.',
        'opay':'Screenshots enabled in UPI-Pe. The payment form identifies names supplied by scanned QRs.',
-       'docs':'Open, Save and Save As use FILES for documents, notes and scripts. Supports local, Debian and saved SFTP locations. Requires active FILES 1.3.0 or later.'}[args.module]
+       'docs':'Single-page editor and terminal settings with 5–50 px font dropdowns, line spacing, terminal visibility and pane width.'}[args.module]
 release=dict(manifest,url='https://raw.githubusercontent.com/viskie/oTrail0/main/modules/releases/'+output.name,sha256=hashlib.sha256(output.read_bytes()).hexdigest(),sizeBytes=output.stat().st_size,notes=notes)
 if args.module=='god':
  previous=next(item for item in catalog['versions'] if item['id']=='mod1');release.update(installSalt=previous['installSalt'],installHash=previous['installHash'])
