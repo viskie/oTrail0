@@ -1,8 +1,8 @@
 {
-  "versionCode": 70,
-  "versionName": "0.4.47",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.4.47-debug.apk",
-  "sha256": "7a817922ed8442dd583b24490f14d152ff181e19e3660fc05b03c5fa37958705",
-  "sizeBytes": 43309982,
-  "notes": "Shared purple buttons for the host APK, TP, Debian Shell and Browser. Compact labels, padding, minimum height and the two-pixel neon border glow are configured in UiConfig."
+  "versionCode": 71,
+  "versionName": "0.4.48",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.4.48-debug.apk",
+  "sha256": "007114d2b47271064f83d15577b6a90d53842e04167ef77a33f86328b2beef07",
+  "sizeBytes": 43312366,
+  "notes": "Restore original map toolbar artwork and fit all icons on narrow maps. Compact shared buttons use 10 sp bold sans-serif, 22 dp faces, zero vertical padding, 14 dp corner radius and a two-pixel neon glow."
 }

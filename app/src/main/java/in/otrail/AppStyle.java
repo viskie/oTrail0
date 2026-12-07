@@ -19,6 +19,7 @@ public static void button(Button b, int emphasis) {
     b.setTypeface(Typeface.create(BUTTON_FONT, BUTTON_FONT_STYLE));
     b.setTextSize(BUTTON_SIZE_SP);
     b.setSingleLine(true);
+    b.setIncludeFontPadding(false);
     b.setEllipsize(android.text.TextUtils.TruncateAt.END);
     b.setLetterSpacing(.01f);
     b.setStateListAnimator(null);

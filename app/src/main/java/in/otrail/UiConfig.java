@@ -27,7 +27,7 @@ public class UiConfig {
   public static final boolean VIBRANT_FINISH=true;
   public static final int BUTTON_GRADIENT_ACCENT=PURPLE, BUTTON_EDGE_ACCENT=LIME;
   public static final float BUTTON_GRADIENT_MIX=.24f, PANEL_TINT_MIX=.26f;
-  public static final int BUTTON_FONT_STYLE=3; // Typeface: normal 0, bold 1, italic 2, bold italic 3.
+  public static final int BUTTON_FONT_STYLE=1; // Typeface: normal 0, bold 1, italic 2, bold italic 3.
   public static final boolean PSYCHEDELIC_GRADIENTS=true;
   public static final int GRADIENT_BRIGHT_ORANGE=0xffffb000;
   public static final int[] BUTTON_SPECTRUM={BUTTON,LIME,YELLOW,GRADIENT_BRIGHT_ORANGE};
@@ -38,13 +38,13 @@ public class UiConfig {
   public static final String HEADING_FONT="casual";
   public static final int HEADING_FONT_STYLE=android.graphics.Typeface.BOLD_ITALIC;
   public static final int[] PANEL_ACCENTS={CYAN,PURPLE,ORANGE,LIME,PINK};
-  public static final String BODY_FONT="sans-serif-condensed", BUTTON_FONT="casual",
+  public static final String BODY_FONT="sans-serif-condensed", BUTTON_FONT="sans-serif",
       STATUS_FONT="sans-serif-medium", MAP_LABEL_FONT="sans-serif";
-  public static final int BUTTON_SIZE_SP=12, BODY_SIZE_SP=10, STATUS_SIZE_SP=13,
+  public static final int BUTTON_SIZE_SP=10, BODY_SIZE_SP=10, STATUS_SIZE_SP=13,
       NAV_TITLE_SIZE_SP=19, NAV_INSTRUCTION_SIZE_SP=15, NAV_SUMMARY_SIZE_SP=12,
       MAP_LABEL_SIZE_SP=11, MAP_LABEL_STYLE=android.graphics.Typeface.BOLD; // 0 normal, 1 bold, 2 italic
   public static final int BUTTON_FACE=0xff110e18, BUTTON_ACTIVE_FILL=0xff63318d, BUTTON_LABEL=0xffddb7ff;
-  public static final int BUTTON_GLOW_PX=2, BUTTON_MIN_HEIGHT_DP=34, BUTTON_HORIZONTAL_PADDING_DP=10;
+  public static final int BUTTON_GLOW_PX=2, BUTTON_MIN_HEIGHT_DP=22, BUTTON_HORIZONTAL_PADDING_DP=12, BUTTON_RADIUS_DP=14;
   public static final int BUTTON_INNER_PADDING_DP=4, BUTTON_GAP_DP=4, CONTROL_ROW_PADDING_DP=2;
   public static final int SIDEBAR_WIDTH_DP=248, SIDEBAR_INSET_DP=6,
       PANEL_GAP_DP=4, PANEL_INNER_PADDING_DP=6;

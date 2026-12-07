@@ -27,6 +27,7 @@ final class ModuleAppearance {
   private final WeakHashMap<Button,Boolean> styled = new WeakHashMap<>();
   private final WeakHashMap<View,android.graphics.drawable.Drawable> applied = new WeakHashMap<>();
   private void apply(View view,boolean purple,View root) {
+    if(Boolean.TRUE.equals(view.getTag(R.id.map_icon_artwork)))return;
     if(view!=root && view.getContext() instanceof ModuleActivity && !(root.getContext() instanceof ModuleActivity)) return;
     if(purple && view instanceof LinearLayout row && row.isClickable()
         && row.getContext() instanceof ModuleActivity module
@@ -34,9 +35,9 @@ final class ModuleAppearance {
         && row.getChildCount()==1 && row.getChildAt(0) instanceof LinearLayout labels
         && labels.getChildCount()>0 && labels.getChildAt(0) instanceof TextView title
         && !(title instanceof EditText) && !applied.containsKey(row)){
-      row.setBackground(new PurpleButtonDrawable());
+      row.setBackground(new PurpleButtonDrawable(false));
       int pad=Math.round(UiConfig.BUTTON_HORIZONTAL_PADDING_DP*row.getResources().getDisplayMetrics().density);
-      row.setPadding(pad,row.getPaddingTop(),pad,row.getPaddingBottom());
+      row.setPadding(pad,0,pad,0);
       title.setTypeface(Typeface.create(UiConfig.BUTTON_FONT,UiConfig.BUTTON_FONT_STYLE));
       title.setTextSize(UiConfig.BUTTON_SIZE_SP);
       title.setTextColor(UiConfig.BUTTON_LABEL);
@@ -54,7 +55,10 @@ final class ModuleAppearance {
         if(applied.containsKey(b)&&applied.get(b)==b.getBackground())return;
         AppStyle.button(b);
         // Compact keyboard rows and icon-only controls have explicit, narrow cells.
-        int width=b.getWidth();
+        ViewGroup.LayoutParams lp=b.getLayoutParams();
+        int height=Math.round(UiConfig.BUTTON_MIN_HEIGHT_DP*b.getResources().getDisplayMetrics().density);
+        if(lp!=null && lp.height>height){lp.height=height;b.setLayoutParams(lp);}
+        int width=lp!=null && lp.width==ViewGroup.LayoutParams.WRAP_CONTENT ? 0 : b.getWidth();
         int padding=b.getPaddingLeft();
         if(width>0) padding=Math.min(padding,Math.max(0,(width-(int)Math.ceil(b.getPaint().measureText(b.getText().toString())))/2));
         b.setPadding(padding,0,padding,0);
@@ -70,6 +74,16 @@ final class ModuleAppearance {
       rim.setStroke(Math.max(1,Math.round(density)),UiConfig.BUTTON_BORDER);
       b.setForeground(new RippleDrawable(ColorStateList.valueOf(UiConfig.BUTTON_RIPPLE & 0x55ffffff),rim,null));
     } else if (view instanceof ViewGroup group && !(view instanceof WebView)) {
+      if(purple && group instanceof LinearLayout row && row.getOrientation()==LinearLayout.HORIZONTAL
+          && row.getChildCount()>0 && row.getContext() instanceof ModuleActivity){
+        ViewGroup.LayoutParams lp=row.getLayoutParams();
+        int height=Math.round(UiConfig.BUTTON_MIN_HEIGHT_DP*row.getResources().getDisplayMetrics().density);
+        if(lp!=null && lp.height>height){
+          boolean keysOnly=true;
+          for(int i=0;i<row.getChildCount();i++)if(!(row.getChildAt(i) instanceof Button)){keysOnly=false;break;}
+          if(keysOnly){lp.height=height;row.setLayoutParams(lp);}
+        }
+      }
       for(int i=0;i<group.getChildCount();i++) apply(group.getChildAt(i),purple,root);
     }
   }

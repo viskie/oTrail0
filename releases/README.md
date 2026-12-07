@@ -1,5 +1,9 @@
 # Installable builds
 
+## 0.4.48 — 2026-12-07
+
+Restore original map toolbar artwork and fit all icons on narrow maps. Compact shared buttons use 10 sp bold sans-serif, 22 dp faces, zero vertical padding, 14 dp corner radius and a two-pixel neon glow.
+
 ## 0.4.47 — 2026-12-07
 
 Shared purple buttons for the host APK, TP, Debian Shell and Browser. Compact labels, padding, minimum height and the two-pixel neon border glow are configured in UiConfig.

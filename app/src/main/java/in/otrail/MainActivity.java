@@ -341,7 +341,7 @@ public final class MainActivity extends Activity {
     mapFrame.addView(map, new FrameLayout.LayoutParams(-1, -1));
     LocateLogoButton locateButton=new LocateLogoButton(this,this::locate);
     locateButton.setContentDescription(UiConfig.text("locate_me_and_follow_gps"));
-    LinearLayout mapControls=new LinearLayout(this);mapControls.setGravity(Gravity.CENTER_VERTICAL);
+    LinearLayout mapControls=new LinearLayout(this);mapControls.setTag(R.id.map_icon_artwork,Boolean.TRUE);mapControls.setGravity(Gravity.CENTER_VERTICAL);
     mapThemeButton=new MapThemeButton(darkMapMode,()->toggleMapTheme());
     LinearLayout.LayoutParams themePosition=new LinearLayout.LayoutParams(dp(UiConfig.MAP_THEME_ICON_SIZE_DP),dp(UiConfig.MAP_THEME_ICON_SIZE_DP));themePosition.setMargins(0,0,dp(UiConfig.MAP_ICON_GAP_DP),0);mapControls.addView(mapThemeButton,themePosition);
     wtfButton=new WtfButton(this,wtfActive(),this::toggleWtf);
@@ -366,7 +366,20 @@ public final class MainActivity extends Activity {
     mapControls.addView(locateButton,new LinearLayout.LayoutParams(dp(UiConfig.LOCATE_SIZE_DP),dp(UiConfig.LOCATE_SIZE_DP)));
     HorizontalScrollView mapIconBar=new HorizontalScrollView(this);mapIconBar.setHorizontalScrollBarEnabled(false);mapIconBar.setFillViewport(true);mapIconBar.addView(mapControls,new HorizontalScrollView.LayoutParams(-2,-2));mapControls.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
     FrameLayout.LayoutParams controlPosition=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END);controlPosition.setMargins(dp(76),dp(10),dp(10),dp(8));mapFrame.addView(mapIconBar,controlPosition);
-    mapIconBar.post(()->mapIconBar.fullScroll(View.FOCUS_RIGHT));
+    // Fit the original artwork beside the menu even on narrow portrait maps.
+    mapFrame.addOnLayoutChangeListener((frame,l,t,r,b,oldL,oldT,oldR,oldB)->{
+      if(r-l==oldR-oldL || mapControls.getChildCount()==0)return;
+      int available=r-l-controlPosition.leftMargin-controlPosition.rightMargin;
+      int gaps=dp(UiConfig.MAP_ICON_GAP_DP)*(mapControls.getChildCount()-1);
+      int slot=Math.max(1,(available-gaps)/mapControls.getChildCount());
+      for(int i=0;i<mapControls.getChildCount();i++){
+        View icon=mapControls.getChildAt(i);
+        int original=dp(icon==mapThemeButton?UiConfig.MAP_THEME_ICON_SIZE_DP:UiConfig.LOCATE_SIZE_DP);
+        int size=Math.min(original,slot);
+        android.view.ViewGroup.LayoutParams params=icon.getLayoutParams();
+        if(params.width!=size||params.height!=size){params.width=size;params.height=size;icon.setLayoutParams(params);}
+      }
+    });
     wtfNorth=new WtfNorthView(this);wtfNorth.setVisibility(wtfActive()?View.VISIBLE:View.GONE);
     FrameLayout.LayoutParams northPosition=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.BOTTOM|Gravity.START);northPosition.setMargins(dp(10),0,0,dp(10));mapFrame.addView(wtfNorth,northPosition);
     map.addMapListener(new MapListener(){public boolean onScroll(ScrollEvent event){if(wtfActive()&&wtfTarget!=null&&!wtfRecentering){GeoPoint center=(GeoPoint)map.getMapCenter();if(Math.abs(center.getLatitude()-wtfTarget.getLatitude())>1e-7||Math.abs(center.getLongitude()-wtfTarget.getLongitude())>1e-7)wtfCenter();}return false;}public boolean onZoom(ZoomEvent event){map.post(()->{applyTileScaling();if(wtfActive())wtfCenter();publishLiveStatus();});return false;}});

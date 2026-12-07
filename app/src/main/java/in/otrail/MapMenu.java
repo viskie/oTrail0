@@ -10,7 +10,7 @@ import android.widget.*;
 final class MapMenu extends FrameLayout {
   private final Activity activity;private final FrameLayout shade;private final LinearLayout panel;
   MapMenu(Activity a,boolean history,Runnable tracker,Runnable places,Runnable stops,Runnable journeys,Runnable navigationHistory,Runnable religiousDirectory,Runnable modules,Runnable settings,Runnable updates,Runnable historicalTrails,Runnable mediaSync){super(a);activity=a;setElevation(dp(9));
-    ImageButton trigger=new ImageButton(a);trigger.setContentDescription("Open navigation menu");trigger.setTooltipText("Navigation menu");trigger.setImageDrawable(new Hamburger());trigger.setColorFilter(UiConfig.LOCATE_LOGO_COLOR);trigger.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    ImageButton trigger=new ImageButton(a);trigger.setTag(R.id.map_icon_artwork,Boolean.TRUE);trigger.setContentDescription("Open navigation menu");trigger.setTooltipText("Navigation menu");trigger.setImageDrawable(new Hamburger());trigger.setColorFilter(UiConfig.LOCATE_LOGO_COLOR);trigger.setScaleType(ImageView.ScaleType.FIT_CENTER);
     int inset=dp(Math.round((UiConfig.LOCATE_SIZE_DP-28*UiConfig.LOCATE_VISUAL_SCALE)/2));trigger.setPadding(inset,inset,inset,inset);trigger.setBackground(NeonBorderDrawable.menuIcon(trigger,UiConfig.LOCATE_BORDER_COLOR));
     LayoutParams iconPosition=new LayoutParams(dp(UiConfig.LOCATE_SIZE_DP),dp(UiConfig.LOCATE_SIZE_DP),Gravity.TOP|Gravity.START);iconPosition.setMargins(dp(10),dp(10),0,0);addView(trigger,iconPosition);
     shade=new FrameLayout(a);shade.setBackgroundColor(Color.TRANSPARENT);shade.setVisibility(GONE);shade.setOnClickListener(v->closeIfOpen());addView(shade,new LayoutParams(-1,-1));
