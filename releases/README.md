@@ -1,5 +1,9 @@
 # Installable builds
 
+## 0.5.3
+
+Swipe left from the right side of the map, a module or the workspace to open Extensions. Destination search and Debian Shell can use the installed KB. Explicit keyboard deactivation is respected.
+
 ## 0.4.49 — 2026-12-07
 
 Shared buttons use the FILES tab padding of 12 dp horizontally and 6 dp vertically. The border follows the measured button bounds. The floating notes pencil has a dedicated 44 dp square face.

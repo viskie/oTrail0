@@ -49,6 +49,7 @@ final class ModuleStore {
   File file(SignedModuleCatalog.Release r){return new File(context.getFilesDir(),"modules/packages/"+r.id()+"/"+r.version()+"/module.oTrail0");}
   boolean installed(SignedModuleCatalog.Release r){return file(r).isFile();}
   private File marker(String id){if(id==null||!id.matches("[a-z][a-z0-9-]{0,63}"))throw new IllegalArgumentException("Invalid module ID");return new File(context.getFilesDir(),"modules/active-"+id);}
+  boolean explicitlyDisabled(String id){return marker(id).isFile() && active(id).isBlank();}
   String active(String id){File f=marker(id);if(f.isFile())try{return new String(Files.readAllBytes(f.toPath()),java.nio.charset.StandardCharsets.UTF_8).trim();}catch(IOException ignored){}return context.getSharedPreferences("downloaded_modules",0).getString("active."+id,"");}
   boolean available(String id){try{for(SignedModuleCatalog.Release r:catalog(false))if(r.id().equals(id)&&installed(r))return true;}catch(Exception ignored){}return false;}
   boolean enabled(String id){return !active(id).isEmpty()&&available(id);}

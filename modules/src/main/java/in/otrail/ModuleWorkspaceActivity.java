@@ -137,6 +137,7 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
       headings.get(i).setBackgroundColor(i==index?0xff143238:0xff171c24);
     }
   }
+  private final ExtensionsSwipe extensionsSwipe = new ExtensionsSwipe();
   private Divider drag;
   @Override public boolean dispatchTouchEvent(MotionEvent e) {
     if(e.getActionMasked()==MotionEvent.ACTION_DOWN){
@@ -162,7 +163,7 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
         }
       }
     }
-    return super.dispatchTouchEvent(e);
+    return extensionsSwipe.dispatch(this, e, super::dispatchTouchEvent);
   }
   private final class Divider implements View.OnTouchListener {
     final int index; float start, left, right;

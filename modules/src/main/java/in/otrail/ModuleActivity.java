@@ -10,6 +10,11 @@ import in.otrail.modules.ModuleV1;
 import java.io.*;
 
 public final class ModuleActivity extends Activity implements ModuleV1.Host {
+  private final ExtensionsSwipe extensionsSwipe = new ExtensionsSwipe();
+  @Override public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+    return extensionsSwipe.dispatch(this, event, super::dispatchTouchEvent);
+  }
+
   private static ModuleV1 retainedModule;
   private static String retainedId="",retainedVersion="";
   private ModuleV1 module;private ModuleStore store;private SignedModuleCatalog.Release release;private View floatingBack;

@@ -14,10 +14,14 @@ import in.otrail.modules.KeyboardV1;
  * user to enable this input method once in system settings before it can become the default.
  */
 public final class KeyboardImeService extends InputMethodService implements KeyboardV1.Target {
+  private boolean retryModule;
   @Override public View onCreateInputView(){
     try{
-      return KeyboardHost.create(this,this);
-    }catch(Exception error){
+      View view = KeyboardHost.create(this,this);
+      retryModule = false;
+      return view;
+    }catch(Exception | LinkageError error){
+      retryModule = true;
       TextView message=new TextView(this);
       message.setText("oTraiL KB is not ready\nActivate the KB module in Extension modules, then enable oTraiL KB in Android keyboard settings.");
       message.setTextColor(UiConfig.MODULE_TEXT);
@@ -34,6 +38,7 @@ public final class KeyboardImeService extends InputMethodService implements Keyb
 
   @Override public void onStartInputView(EditorInfo info,boolean restarting){
     super.onStartInputView(info,restarting);
+    if (retryModule) setInputView(onCreateInputView());
     setCandidatesViewShown(false);
   }
 

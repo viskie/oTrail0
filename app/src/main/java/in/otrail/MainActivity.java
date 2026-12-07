@@ -33,6 +33,11 @@ import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.*;
 
 public final class MainActivity extends Activity {
+  private final ExtensionsSwipe extensionsSwipe = new ExtensionsSwipe();
+  @Override public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+    return extensionsSwipe.dispatch(this, event, super::dispatchTouchEvent);
+  }
+
   private static final int INK = AppStyle.INK,
       TEAL = AppStyle.ACCENT_TEXT,
       MUTED = AppStyle.MUTED,
