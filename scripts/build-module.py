@@ -54,7 +54,7 @@ envelope=json.loads((releases/'catalog.json').read_text());payload=base64.b64dec
 public=subprocess.check_output(['openssl','pkey','-in',str(key),'-pubout']);pub=build/'public.pem';pub.write_bytes(public);sig=build/'signature';sig.write_bytes(base64.b64decode(envelope['signature']))
 subprocess.run(['openssl','dgst','-sha256','-verify',str(pub),'-signature',str(sig)],input=payload,check=True)
 catalog=json.loads(payload)
-notes={'god':'Three-column landscape controls; existing GOD settings, drafts, sources and toolchains retained.',
+notes={'god':'Three-column landscape controls; existing GOD settings, drafts, sources and toolchains retained. Debian shell keyboard cursor and input serialization fixed.',
        'cam':'Camera2 photo capture, geotags/time/stop metadata, photo index, stop albums, configurable public photo folder, and media sync by capture time with stop association. Controls follow camera capabilities.',
        'bt':'Split keyboard with draggable halves, haptic key feedback, bulk text through the existing HID queue, and single or multiple file sharing.',
        'logger':'Host-observed module lifecycle, task and crash log with searchable UI, error filter and text export.',
@@ -63,7 +63,7 @@ notes={'god':'Three-column landscape controls; existing GOD settings, drafts, so
        'files':'Integrated TP open and save picker for local, Debian and configured SFTP folders.',
        'phone':'Activation requests the default phone role, followed by outstanding phone and notification permissions. Includes system call controls.',
        'sms':'Activation requests the default SMS role, followed by outstanding messaging and notification permissions.',
-       'browser':'Independent browser tabs, remembered developer panel visibility, and disk flush for persistent site cookies.',
+       'browser':'Independent tabs, desktop Firefox user agent for all requests, compact toolbar/dev tools, and persistent cookies.',
        'opay':'Screenshots enabled in UPI-Pe. The payment form identifies names supplied by scanned QRs.',
        'docs':'Single-page editor and terminal settings with 5–50 px font dropdowns, line spacing, terminal visibility and pane width.'}[args.module]
 release=dict(manifest,url='https://raw.githubusercontent.com/viskie/oTrail0/main/modules/releases/'+output.name,sha256=hashlib.sha256(output.read_bytes()).hexdigest(),sizeBytes=output.stat().st_size,notes=notes)

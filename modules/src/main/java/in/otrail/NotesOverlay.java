@@ -64,7 +64,7 @@ final class NotesOverlay implements Application.ActivityLifecycleCallbacks {
     note.setContentDescription("Quick note. Drag to move. Hold to configure visibility.");
     android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
     bg.setColor(0xeb102126);
-    bg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+    bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
     bg.setStroke(2, 0xff42e2da);
     note.setBackgroundTintList(null);
     note.setBackground(bg);

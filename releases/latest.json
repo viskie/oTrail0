@@ -1,8 +1,8 @@
 {
-  "versionCode": 72,
-  "versionName": "0.4.49",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.4.49-debug.apk",
-  "sha256": "97bd108e649d1f23add42e1879dc9bcecdea598d7fd689162552066a591eaad5",
-  "sizeBytes": 43313922,
-  "notes": "Shared buttons use the FILES tab padding of 12 dp horizontally and 6 dp vertically. The border follows the measured button bounds. The floating notes pencil has a dedicated 44 dp square face."
+  "versionCode": 73,
+  "versionName": "0.4.50",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.4.50-debug.apk",
+  "sha256": "a35479cc9f477ac57d523fa34b4a9943b7fda9e07164c82b7c7d76f9934f678b",
+  "sizeBytes": 42461623,
+  "notes": "Browser module uses a Debian Firefox desktop user agent for every request, a more compact toolbar and developer panel, and installs on Android TV. The Debian Shell keyboard now resets its cursor and serializes input across commands; keyboard rows are 6% taller. The floating notes pencil is round again. Debian Shell errors now reach the LOGGER module even when launched from the map or main UI shortcut."
 }

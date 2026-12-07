@@ -41,6 +41,8 @@ public final class BrowserModule implements ModuleV1 {
       TEXT = 0xfff8fafc, MUTED = 0xff8494a3, CYAN = 0xff00d4ff, GREEN = 0xff55ff55,
       RED = 0xffff3838, AMBER = 0xffffb300, BORDER = 0xff2a3555;
   private static final String HOME = "https://www.google.com/";
+  private static final String DESKTOP_UA =
+      "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0";
   private static final int MAX_LINES = 400;
 
   private Activity activity;
@@ -104,7 +106,7 @@ public final class BrowserModule implements ModuleV1 {
     root = new LinearLayout(activity);
     root.setOrientation(LinearLayout.VERTICAL);
     root.setBackgroundColor(BG);
-    root.setPadding(dp(6), dp(5), dp(6), dp(5));
+    root.setPadding(dp(4), dp(3), dp(4), dp(3));
     root.addView(toolbar(), new LinearLayout.LayoutParams(-1, -2));
 
     android.widget.HorizontalScrollView tabs = new android.widget.HorizontalScrollView(activity);
@@ -163,14 +165,14 @@ public final class BrowserModule implements ModuleV1 {
     urlField.setHint("https://…");
     urlField.setHintTextColor(MUTED);
     urlField.setTextColor(TEXT);
-    urlField.setTextSize(12);
+    urlField.setTextSize(11);
     urlField.setSingleLine(true);
     urlField.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
     urlField.setBackground(panel(SURFACE_ALT, BORDER, 7));
     urlField.setPadding(dp(9), 0, dp(9), 0);
-    row.addView(urlField, new LinearLayout.LayoutParams(0, dp(40), 1));
-    row.addView(chip("GO", this::goTyped), new LinearLayout.LayoutParams(dp(48), dp(40)));
-    row.addView(chip("DEV", this::toggleDev), new LinearLayout.LayoutParams(dp(48), dp(40)));
+    row.addView(urlField, new LinearLayout.LayoutParams(0, dp(36), 1));
+    row.addView(chip("GO", this::goTyped), new LinearLayout.LayoutParams(dp(42), dp(36)));
+    row.addView(chip("DEV", this::toggleDev), new LinearLayout.LayoutParams(dp(42), dp(36)));
     top.addView(row);
 
     LinearLayout nav = new LinearLayout(activity);
@@ -203,7 +205,7 @@ public final class BrowserModule implements ModuleV1 {
     LinearLayout panel = new LinearLayout(activity);
     panel.setOrientation(LinearLayout.VERTICAL);
     panel.setBackground(panel(SURFACE, BORDER, 8));
-    panel.setPadding(dp(4), dp(3), dp(4), dp(3));
+    panel.setPadding(dp(3), dp(2), dp(3), dp(2));
 
     devTabs = new LinearLayout(activity);
     devTabs.addView(chip("CONSOLE", () -> devTab("console")), wide(1));
@@ -307,7 +309,10 @@ public final class BrowserModule implements ModuleV1 {
     settings.setMediaPlaybackRequiresUserGesture(false);
     settings.setJavaScriptCanOpenWindowsAutomatically(true);
     settings.setSupportMultipleWindows(false);
-    settings.setUserAgentString(settings.getUserAgentString());
+    settings.setUserAgentString(DESKTOP_UA);
+    settings.setSupportZoom(true);
+    settings.setTextZoom(100);
+    settings.setLayoutAlgorithm(WebSettings.LayoutAlgorithm.NORMAL);
     CookieManager.getInstance().setAcceptCookie(true);
     CookieManager.getInstance().setAcceptThirdPartyCookies(view, true);
     try {

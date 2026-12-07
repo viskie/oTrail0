@@ -592,7 +592,7 @@ public final class MainActivity extends Activity {
     public String selectedToolchain() throws Exception {try{return store.selectedToolchain("mod3").toString();}catch(Exception e){return "{}";}}
     public void selectToolchain(String id) throws Exception {throw new UnsupportedOperationException();}
     public void installBuiltApk(File file) throws Exception {AppUpdater.prepareBuiltApk(MainActivity.this,file);AppUpdater.install(MainActivity.this,new File(getFilesDir(),"updates/verified.apk"));}
-    public void log(String event,String detail){}
+    public void log(String event,String detail){ModuleLog.event(release==null?"mod3":release.id(),event,detail);}
     public String logs(int limit){return "[]";}
     public String crashLog(){return "";}
     public void clearLogs(){}

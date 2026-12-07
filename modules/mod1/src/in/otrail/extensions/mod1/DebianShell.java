@@ -53,7 +53,7 @@ public final class DebianShell implements ModuleV1 {
   private static final int KEY_MOD = 1;
   private static final int KEY_ACTION = 2;
   private static final int KEY_ACTIVE = 3;
-  private static final int KEYBOARD_ROW_HEIGHT_DP = 29;
+  private static final int KEYBOARD_ROW_HEIGHT_DP = 31;
   private static final String[] SPECIAL_DEFAULTS = {"-", "=", "[", "]", ";", "/", "{", "}", "*"};
 
   private Activity activity;
@@ -1017,8 +1017,11 @@ public final class DebianShell implements ModuleV1 {
   private void backspace() {
     terminalInput = false;
     clearCtrl();
-    if (active != null && active.line.length() > 0) {
-      active.line.deleteCharAt(active.line.length() - 1);
+    if (active != null && active.cursor > 0) {
+      active.line.deleteCharAt(active.cursor - 1);
+      active.cursor--;
+    } else if (active != null && active.line.length() > 0 && active.cursor == 0) {
+      // Keep the tracked line aligned with a leading backspace sent to the PTY.
     }
     send(active, "\u007f");
     updateSuggestions();
@@ -1059,6 +1062,7 @@ public final class DebianShell implements ModuleV1 {
   private void recordCommand(Session session) {
     String command = session.line.toString().trim();
     session.line.setLength(0);
+    session.cursor = 0;
     if (command.isEmpty()) return;
     if (predictor != null) predictor.learn(command);
     if (!history.isEmpty() && history.get(history.size() - 1).equals(command)) return;
@@ -1144,9 +1148,12 @@ public final class DebianShell implements ModuleV1 {
 
   private void debug(String message) {
     // Surface failures in the LOGGER module, not only the local status strip.
-    if (message != null && (message.startsWith("FAIL") || message.startsWith("State ")
-        || message.startsWith("Copy failed") || message.startsWith("Resize"))) {
-      logHost("error", message);
+    if (message != null) {
+      String lower = message.toLowerCase(Locale.US);
+      if (lower.contains("fail") || lower.contains("error") || lower.contains("unavailable")
+          || lower.contains("not running") || lower.contains("launch failed")) {
+        logHost("error", message);
+      }
     }
     ui(() -> {
       if (debugText == null) return;
@@ -1837,6 +1844,13 @@ public final class DebianShell implements ModuleV1 {
   }
 
   private void show(String message) {
+    if (message != null) {
+      String lower = message.toLowerCase(Locale.US);
+      if (lower.contains("fail") || lower.contains("error") || lower.contains("unavailable")
+          || lower.contains("not running") || lower.contains("launch")) {
+        logHost("error", message);
+      }
+    }
     ui(() -> {
       if (status != null) status.setText(message);
     });

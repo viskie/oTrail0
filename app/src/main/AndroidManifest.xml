@@ -25,6 +25,7 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <!-- Phone/SMS modules are optional; tablets and ChromeOS must still install the app. -->
     <uses-feature android:name="android.hardware.telephony" android:required="false"/>
+    <uses-feature android:name="android.software.leanback" android:required="false"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
@@ -83,7 +84,7 @@
         <service android:name=".QuickReplyService" android:exported="true" android:permission="android.permission.SEND_RESPOND_VIA_MESSAGE">
             <intent-filter><action android:name="android.intent.action.RESPOND_VIA_MESSAGE"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="sms"/><data android:scheme="smsto"/><data android:scheme="mms"/><data android:scheme="mmsto"/></intent-filter>
         </service>
-        <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+        <activity android:name=".MainActivity" android:exported="true" android:banner="@android:drawable/ic_menu_mylocation"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter></activity>
         <activity android:name=".RemoteDesktopActivity" android:exported="false" android:screenOrientation="unspecified"/>
         <activity android:name=".ModuleManagerActivity" android:exported="false" android:process=":modules"/>
         <activity android:name=".ModuleWorkspaceActivity" android:enableOnBackInvokedCallback="true" android:exported="false" android:process=":modules"
