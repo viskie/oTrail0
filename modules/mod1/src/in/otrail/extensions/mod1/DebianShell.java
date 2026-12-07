@@ -102,7 +102,7 @@ public final class DebianShell implements ModuleV1 {
     return "mod3";
   }
 
-  @Override public View create(Activity activity, Host host) {
+  @Override public View create(Activity activity, Host host) throws Exception {
     if (root != null) detach();
     this.activity = activity;
     this.host = host;
@@ -612,7 +612,7 @@ public final class DebianShell implements ModuleV1 {
   }
 
   /** Keys are deliberately short, but tall enough for reliable touch input. */
-  private View keyboardPanel() {
+  private View keyboardPanel() throws Exception {
     LinearLayout panel = new LinearLayout(activity);
     panel.setOrientation(LinearLayout.VERTICAL);
     panel.setPadding(dp(3), dp(2), dp(3), dp(2));
@@ -634,17 +634,9 @@ public final class DebianShell implements ModuleV1 {
     panel.addView(suggestionScroll, new LinearLayout.LayoutParams(-1, dp(24)));
     panel.addView(clipboardRow(), new LinearLayout.LayoutParams(-1, dp(UiConfig.MODULE_KEY_HEIGHT_DP)));
 
-    try {
-      moduleKeyboard = host.keyboard(activity, new ShellKeyboardTarget());
-      panel.addView(moduleKeyboard, new LinearLayout.LayoutParams(-1, -2));
-    } catch (Exception noModule) {
-      // Keep the extracted keyboard working on hosts that have not installed KB yet.
-      moduleKeyboard = null;
-      keyboardRows = new LinearLayout(activity);
-      keyboardRows.setOrientation(LinearLayout.VERTICAL);
-      panel.addView(keyboardRows, new LinearLayout.LayoutParams(-1, -2));
-      buildKeyboard();
-    }
+    // Debian Shell depends on the KB module; its keypad is the app-wide keyboard.
+    moduleKeyboard = host.keyboard(activity, new ShellKeyboardTarget());
+    panel.addView(moduleKeyboard, new LinearLayout.LayoutParams(-1, -2));
     return panel;
   }
 
@@ -1014,7 +1006,9 @@ public final class DebianShell implements ModuleV1 {
       send(session, suffix);
       if (predictor != null) predictor.learnWord(word);
     }
-    if (root != null) root.requestFocus();
+    terminalInput = true;
+    if (terminal != null) js("focusTerminal(" + session.number + ")");
+    else if (root != null) root.requestFocus();
     updateSuggestions();
   }
 

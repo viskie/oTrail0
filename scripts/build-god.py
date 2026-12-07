@@ -277,12 +277,12 @@ def package(debian_only=False):
     debian_manifest = dict(
         id='mod3',
         name='Debian Shell',
-        version='2.1.15',
+        version='2.1.16',
         api=1,
         minApp=74,
         minSdk=35,
         entry='in.otrail.extensions.mod1.DebianShell')
-    debian_package = RELEASES / 'DEBIAN-2.1.15.oTrail0'
+    debian_package = RELEASES / 'DEBIAN-2.1.16.oTrail0'
     with zipfile.ZipFile(debian_package, 'w', zipfile.ZIP_DEFLATED) as out:
         out.write(code / 'classes.dex', 'classes.dex')
         out.writestr('module.json', json.dumps(debian_manifest))
@@ -315,7 +315,7 @@ def package(debian_only=False):
         sha256=sha(debian_package),
         sizeBytes=debian_package.stat().st_size,
         **verifier,
-        notes='Autocomplete now appends only the missing completion suffix, so it can no longer erase or overwrite existing input. Uses the installed KB 1.0.0 keyboard module when active, with the built-in keypad retained as fallback. Requires host 0.4.51 (74), GOD 4.2.0 and module API 1.')
+        notes='Autocomplete now appends only the missing completion suffix and returns focus to the terminal. Debian Shell depends on the KB module; its keypad is the app-wide keyboard. Requires host 0.4.51 (74), KB 1.0.0, GOD 4.2.0 and module API 1.')
 
     versions = [debian_release] + ([] if debian_only else [god_release])
     chains = [] if debian_only else [metadata]
