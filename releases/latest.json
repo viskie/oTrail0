@@ -1,8 +1,8 @@
 {
-  "versionCode": 74,
-  "versionName": "0.4.51",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.4.51-debug.apk",
-  "sha256": "a244f9daff052032b2959c8a0bbd1679ff9541454256e559da2c0e8ae6db97d6",
+  "versionCode": 75,
+  "versionName": "0.5.1",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.1-debug.apk",
+  "sha256": "0559f8d2a959c90a54c860208c51f95b3050b6be55ec5bb08a8298780daa0227",
   "sizeBytes": 42478586,
-  "notes": "Resonations recordings can now be copied to a persistent folder chosen in the existing ⚙ audio-settings dialog; older WAVs export with Save existing recordings now. The Debian Shell keypad is now the optional KB 1.0.0 module, with an oTraiL IME for all app and module text fields after Android's one-time keyboard enable. Autocomplete appends only the missing suffix, so it no longer erases typed input. KB and Debian Shell 2.1.15 require this host."
+  "notes": "Resonations recordings can be copied to persistent folder; KB 1.0.0 and Debian Shell 2.1.15 module. Autocomplete appends suffix only."
 }
