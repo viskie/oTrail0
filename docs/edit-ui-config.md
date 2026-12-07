@@ -93,7 +93,10 @@ Resonations adds record/stop and audio-settings icons to its existing controls r
 Recording requires microphone permission and a visible user start, runs in a microphone
 foreground service, and saves uncompressed PCM16 WAV at 48/44.1 kHz mono/stereo.
 WAV headers are checkpointed every two seconds; capture stops at the RIFF size limit.
-Files are app-private and appended to the looping playlist after capture. Input/output
+Files are app-private and appended to the looping playlist after capture. The audio
+settings dialog can also choose a persistent recording folder; completed WAV copies
+are written there with the same filename, and "Save existing recordings now" exports
+older app-private WAVs. The app-private copy remains for playlist playback. Input/output
 choices are remembered; unavailable input devices fail clearly. Multiple playback
 outputs use per-player device preferences and inspect actual routed devices, removing
 duplicate streams if Android sends them to one output. Dual Bluetooth or Bluetooth +

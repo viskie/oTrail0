@@ -35,6 +35,10 @@ public interface ModuleV1 {
     default void clearLogs() {}
     /** Keep the module process alive while its background sessions are running. */
     default void keepProcessAlive(boolean active) {}
+    /** Host-provided KB view. Hosts without a KB module throw UnsupportedOperationException. */
+    default View keyboard(android.content.Context context,KeyboardV1.Target target) throws Exception {
+      throw new UnsupportedOperationException();
+    }
   }
   String id();
   View create(Activity activity,Host host) throws Exception;

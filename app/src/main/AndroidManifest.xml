@@ -85,6 +85,10 @@
             <intent-filter><action android:name="android.intent.action.RESPOND_VIA_MESSAGE"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="sms"/><data android:scheme="smsto"/><data android:scheme="mms"/><data android:scheme="mmsto"/></intent-filter>
         </service>
         <activity android:name=".MainActivity" android:exported="true" android:banner="@android:drawable/ic_menu_mylocation"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter></activity>
+        <service android:name=".KeyboardImeService" android:exported="true" android:label="oTraiL KB" android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter><action android:name="android.view.InputMethod"/></intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/kb_method"/>
+        </service>
         <activity android:name=".RemoteDesktopActivity" android:exported="false" android:screenOrientation="unspecified"/>
         <activity android:name=".ModuleManagerActivity" android:exported="false" android:process=":modules"/>
         <activity android:name=".ModuleWorkspaceActivity" android:enableOnBackInvokedCallback="true" android:exported="false" android:process=":modules"

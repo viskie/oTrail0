@@ -277,12 +277,12 @@ def package(debian_only=False):
     debian_manifest = dict(
         id='mod3',
         name='Debian Shell',
-        version='2.1.14',
+        version='2.1.15',
         api=1,
-        minApp=61,
+        minApp=74,
         minSdk=35,
         entry='in.otrail.extensions.mod1.DebianShell')
-    debian_package = RELEASES / 'DEBIAN-2.1.14.oTrail0'
+    debian_package = RELEASES / 'DEBIAN-2.1.15.oTrail0'
     with zipfile.ZipFile(debian_package, 'w', zipfile.ZIP_DEFLATED) as out:
         out.write(code / 'classes.dex', 'classes.dex')
         out.writestr('module.json', json.dumps(debian_manifest))
@@ -315,7 +315,7 @@ def package(debian_only=False):
         sha256=sha(debian_package),
         sizeBytes=debian_package.stat().st_size,
         **verifier,
-        notes='Autocomplete and history insertion now preserve text after the cursor instead of overwriting it. Selecting a command in HIST inserts it at the shell cursor for editing. A suggestion strip above the ESC row filters personal words, previous commands, learned next-word grammar and an English dictionary while typing. Keys fire on touch-down, backspace auto-repeats, and keypad haptics default on for faster, more accurate typing. Keyboard input serialisation and cursor reset after Enter fixed, so typing continues after each command. Requires GOD 4.2.0 and host 0.4.38.')
+        notes='Autocomplete now appends only the missing completion suffix, so it can no longer erase or overwrite existing input. Uses the installed KB 1.0.0 keyboard module when active, with the built-in keypad retained as fallback. Requires host 0.4.51 (74), GOD 4.2.0 and module API 1.')
 
     versions = [debian_release] + ([] if debian_only else [god_release])
     chains = [] if debian_only else [metadata]

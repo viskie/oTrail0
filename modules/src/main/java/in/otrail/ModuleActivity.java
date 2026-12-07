@@ -122,6 +122,9 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
   @Override public void keepProcessAlive(boolean active){
     if(active)ModuleSessionService.start(this);else ModuleSessionService.stop(this);
   }
+  @Override public View keyboard(android.content.Context context,in.otrail.modules.KeyboardV1.Target target)throws Exception{
+    return KeyboardHost.create(context,target);
+  }
   private void addFloatingBack(){
     View decor=getWindow().getDecorView();
     if(!(decor instanceof android.view.ViewGroup))return;

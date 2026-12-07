@@ -597,6 +597,7 @@ public final class MainActivity extends Activity {
     public String crashLog(){return "";}
     public void clearLogs(){}
     public void keepProcessAlive(boolean active){if(active) ModuleSessionService.start(MainActivity.this); else ModuleSessionService.stop(MainActivity.this);}
+    public View keyboard(android.content.Context context,in.otrail.modules.KeyboardV1.Target target)throws Exception{return KeyboardHost.create(context,target);}
   }
 
   private void showReligiousDirectory(){ReligiousDirectoryDialog.show(this,this::confirmNavigation);}
@@ -1865,6 +1866,7 @@ public final class MainActivity extends Activity {
     super.onActivityResult(request, result, data);
     if(request==HistoricalTrails.PICK){if(result==RESULT_OK&&data!=null)historicalTrails.selected(data);return;}
     if(request==ResonationsWidget.PICK_FILES){if(result==RESULT_OK&&data!=null&&resonations!=null)resonations.selected(data);return;}
+    if(request==ResonationsStorage.PICK_FOLDER){if(result==RESULT_OK&&data!=null)ResonationsStorage.selected(this,data);return;}
     if (result != RESULT_OK || data == null || data.getData() == null) return;
     Uri uri = data.getData();
     if(request==24){try{CrashReports.export(this,uri);toast("Error log exported");}catch(Exception e){CrashReports.save(this,"Export error log",e);toast("Cannot export error log: "+e.getMessage());}return;}

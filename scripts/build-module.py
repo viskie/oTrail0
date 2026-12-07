@@ -2,7 +2,7 @@
 """Compile a separate module and append its version to the signed catalog, preserving old artifacts."""
 import argparse,base64,hashlib,json,os,pathlib,subprocess,tempfile,zipfile
 root=pathlib.Path(__file__).resolve().parents[1];releases=root/'modules/releases'
-p=argparse.ArgumentParser();p.add_argument('module',choices=['god','cam','bt','logger','reports','pop3','files','phone','sms','browser','opay','docs']);p.add_argument('version');args=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('module',choices=['god','cam','bt','logger','reports','pop3','files','phone','sms','browser','opay','docs','kb']);p.add_argument('version');args=p.parse_args()
 sdk=pathlib.Path(os.environ['ANDROID_HOME']);java=pathlib.Path(os.environ['JAVA_HOME']);classes=root/'app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes'
 modules={'god':('GOD','mod1','in.otrail.extensions.mod1.SourceStudio',23,35),
          'cam':('CAM','mod2','in.otrail.extensions.cam.CameraModule',24,30),
@@ -15,7 +15,8 @@ modules={'god':('GOD','mod1','in.otrail.extensions.mod1.SourceStudio',23,35),
          'sms':('SMS','mod10','in.otrail.extensions.sms.SmsModule',67,30),
          'browser':('BROWSER','mod11','in.otrail.extensions.browser.BrowserModule',53,30),
          'opay':('UPI-Pe','mod12','in.otrail.extensions.opay.OpayModule',64,30),
-         'docs':('TP','mod13','in.otrail.extensions.docs.DocsModule',65,30)}
+         'docs':('TP','mod13','in.otrail.extensions.docs.DocsModule',65,30),
+         'kb':('KB','mod14','in.otrail.extensions.kb.KeyboardModule',74,30)}
 name,mid,entry,min_app,min_sdk=modules[args.module]
 # Vendored pure-Java libraries (for example the ZXing QR codec) are linked into the
 # module DEX because a downloaded module cannot rely on host-only classes.
@@ -65,7 +66,8 @@ notes={'god':'Three-column landscape controls; existing GOD settings, drafts, so
        'sms':'Activation requests the default SMS role, followed by outstanding messaging and notification permissions.',
        'browser':'Independent tabs, desktop Firefox user agent for all requests, compact toolbar/dev tools, and persistent cookies.',
        'opay':'Screenshots enabled in UPI-Pe. The payment form identifies names supplied by scanned QRs.',
-       'docs':'Single-page editor and terminal settings with 5–50 px font dropdowns, line spacing, terminal visibility and pane width.'}[args.module]
+       'docs':'Single-page editor and terminal settings with 5–50 px font dropdowns, line spacing, terminal visibility and pane width.',
+       'kb':'Debian Shell keypad extracted as a reusable KB module with the host IME, live test field, keyboard settings shortcut and persistent compact rows.'}[args.module]
 release=dict(manifest,url='https://raw.githubusercontent.com/viskie/oTrail0/main/modules/releases/'+output.name,sha256=hashlib.sha256(output.read_bytes()).hexdigest(),sizeBytes=output.stat().st_size,notes=notes)
 if args.module=='god':
  previous=next(item for item in catalog['versions'] if item['id']=='mod1');release.update(installSalt=previous['installSalt'],installHash=previous['installHash'])

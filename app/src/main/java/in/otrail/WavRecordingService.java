@@ -50,14 +50,19 @@ public final class WavRecordingService extends Service {
     }
     out.seek(0);out.write(WavHeader.pcm16(count,rate,channels));out.getFD().sync();
    }
-   update("Saved WAV · "+file.getName());
+
   }catch(Exception e){update("Recording stopped: "+e.getMessage());}
   finally {
    if(recorder!=null){try{recorder.stop();}catch(IllegalStateException ignored){}recorder.release();recorder=null;}
    if(file!=null&&count>0){
     // Finalize even when the microphone disconnects or the writer stops unexpectedly.
     try(RandomAccessFile out=new RandomAccessFile(file,"rw")){out.seek(0);out.write(WavHeader.pcm16(count,rate,channels));out.setLength(count+44);}catch(IOException ignored){}
+    update("Saving WAV…");
+    String saved=null;
+    try{if(ResonationsStorage.copyToFolder(this,file))saved=ResonationsStorage.label(this);}
+    catch(Exception error){android.util.Log.w("oTraiL","Cannot copy recording to folder",error);}
     List<ResonationsPlaylist.Track> tracks=new ArrayList<>(ResonationsService.tracks(this));tracks.add(new ResonationsPlaylist.Track("content://"+getPackageName()+".transferredmedia/"+Uri.encode(file.getName()),file.getName()));ResonationsService.prefs(this).edit().putString("playlist",ResonationsPlaylist.encode(tracks)).apply();
+    update(saved==null?"Saved WAV · "+file.getName():"Saved WAV · "+file.getName()+" · "+saved);
    }else if(file!=null)file.delete();
    active=false;if(wake!=null&&wake.isHeld())wake.release();main.post(()->{ResonationsService.changed();stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();});
   }

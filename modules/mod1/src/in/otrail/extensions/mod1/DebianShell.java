@@ -27,6 +27,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import in.otrail.UiConfig;
+import in.otrail.modules.KeyboardV1;
 import in.otrail.modules.ModuleV1;
 import java.io.File;
 import java.io.IOException;
@@ -61,6 +62,7 @@ public final class DebianShell implements ModuleV1 {
   private LinearLayout root;
   private LinearLayout tabsRow;
   private LinearLayout keyboardRows;
+  private View moduleKeyboard;
   private TextView status;
   private android.webkit.WebView terminal;
   private boolean pageReady;
@@ -632,10 +634,17 @@ public final class DebianShell implements ModuleV1 {
     panel.addView(suggestionScroll, new LinearLayout.LayoutParams(-1, dp(24)));
     panel.addView(clipboardRow(), new LinearLayout.LayoutParams(-1, dp(UiConfig.MODULE_KEY_HEIGHT_DP)));
 
-    keyboardRows = new LinearLayout(activity);
-    keyboardRows.setOrientation(LinearLayout.VERTICAL);
-    panel.addView(keyboardRows, new LinearLayout.LayoutParams(-1, -2));
-    buildKeyboard();
+    try {
+      moduleKeyboard = host.keyboard(activity, new ShellKeyboardTarget());
+      panel.addView(moduleKeyboard, new LinearLayout.LayoutParams(-1, -2));
+    } catch (Exception noModule) {
+      // Keep the extracted keyboard working on hosts that have not installed KB yet.
+      moduleKeyboard = null;
+      keyboardRows = new LinearLayout(activity);
+      keyboardRows.setOrientation(LinearLayout.VERTICAL);
+      panel.addView(keyboardRows, new LinearLayout.LayoutParams(-1, -2));
+      buildKeyboard();
+    }
     return panel;
   }
 
@@ -991,17 +1000,18 @@ public final class DebianShell implements ModuleV1 {
       send(session, insert);
       if (predictor != null) predictor.learnWord(word);
     } else {
-      int prefixStart = before.length() - prefix.length();
-      // Replace the typed prefix atomically. Sending backspaces and the completion as one PTY
-      // write prevents another key or a queued write from landing between them and duplicating
-      // the visible prefix.
-      StringBuilder replacement = new StringBuilder(prefix.length() + word.length());
-      for (int index = 0; index < prefix.length(); index++) replacement.append('\u007f');
-      replacement.append(word);
-      session.line.delete(prefixStart, prefixStart + prefix.length());
-      session.line.insert(prefixStart, word);
-      session.cursor = prefixStart + word.length();
-      send(session, replacement.toString());
+      // Append only the missing suffix. Sending backspaces to replace the prefix can erase
+      // real text when the terminal cursor or echoed line has drifted, which is exactly how
+      // autocomplete kept overwriting input. Appending cannot remove existing text.
+      if (word.length() <= prefix.length()
+          || !word.regionMatches(true, 0, prefix, 0, prefix.length())) {
+        updateSuggestions();
+        return;
+      }
+      String suffix = word.substring(prefix.length());
+      session.line.insert(cursor, suffix);
+      session.cursor = cursor + suffix.length();
+      send(session, suffix);
       if (predictor != null) predictor.learnWord(word);
     }
     if (root != null) root.requestFocus();
@@ -1057,6 +1067,41 @@ public final class DebianShell implements ModuleV1 {
     terminalInput = false;
     clearCtrl();
     send(active, code);
+  }
+
+  /** Adapter from the KB module's generic Android key events to shell escapes. */
+  private final class ShellKeyboardTarget implements KeyboardV1.Target {
+    @Override public void text(String text) {
+      if (closed || text == null || text.isEmpty()) return;
+      terminalInput = false;
+      typeText(text);
+    }
+
+    @Override public void key(int keyCode, int metaState) {
+      if (closed) return;
+      if ((metaState & KeyEvent.META_CTRL_ON) != 0 && keyCode >= KeyEvent.KEYCODE_A
+          && keyCode <= KeyEvent.KEYCODE_Z) {
+        char code = control((char) ('a' + keyCode - KeyEvent.KEYCODE_A));
+        if (code != 0) sendKey(String.valueOf(code));
+        return;
+      }
+      switch (keyCode) {
+        case KeyEvent.KEYCODE_DEL: backspace(); return;
+        case KeyEvent.KEYCODE_FORWARD_DEL: sendKey("\u001b[3~"); return;
+        case KeyEvent.KEYCODE_ENTER: enter(); return;
+        case KeyEvent.KEYCODE_ESCAPE: sendKey("\u001b"); return;
+        case KeyEvent.KEYCODE_TAB: sendKey("\t"); return;
+        case KeyEvent.KEYCODE_DPAD_LEFT: sendKey("\u001b[D"); return;
+        case KeyEvent.KEYCODE_DPAD_UP: sendKey("\u001b[A"); return;
+        case KeyEvent.KEYCODE_DPAD_DOWN: sendKey("\u001b[B"); return;
+        case KeyEvent.KEYCODE_DPAD_RIGHT: sendKey("\u001b[C"); return;
+        case KeyEvent.KEYCODE_MOVE_HOME: sendKey("\u001b[H"); return;
+        case KeyEvent.KEYCODE_MOVE_END: sendKey("\u001b[F"); return;
+        case KeyEvent.KEYCODE_PAGE_UP: sendKey("\u001b[5~"); return;
+        case KeyEvent.KEYCODE_PAGE_DOWN: sendKey("\u001b[6~"); return;
+        default:
+      }
+    }
   }
 
   private void recordCommand(Session session) {
@@ -1977,6 +2022,7 @@ public final class DebianShell implements ModuleV1 {
     root = null;
     tabsRow = null;
     keyboardRows = null;
+    moduleKeyboard = null;
     status = null;
     tools = null;
     keypad = null;
