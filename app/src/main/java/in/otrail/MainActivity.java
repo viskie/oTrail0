@@ -2106,7 +2106,7 @@ public final class MainActivity extends Activity {
   }
 
   @Override public void onWindowFocusChanged(boolean focused) {
-    super.onWindowFocusChanged(focused);
+    super.onWindowFocusChanged(focused); if(focused)extensionsSwipe.installEdge(this);
     if (focused) fullscreen();
   }
 
@@ -2138,7 +2138,7 @@ public final class MainActivity extends Activity {
   }
 
   @Override
-  public void onBackPressed() {
+  public void onBackPressed() { if(extensionsSwipe.dismiss())return;
     if(debianShellView!=null && debianShellView.getVisibility()==View.VISIBLE){toggleInlineShell();return;}
     if(inlineShell!=null && inlineShell.getVisibility()==View.VISIBLE){toggleInlineShell();return;}
     if(mapMenu!=null&&mapMenu.closeIfOpen())return;

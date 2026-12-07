@@ -140,6 +140,7 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
   private final ExtensionsSwipe extensionsSwipe = new ExtensionsSwipe();
   private Divider drag;
   @Override public boolean dispatchTouchEvent(MotionEvent e) {
+    if(extensionsSwipe.visible())return extensionsSwipe.dispatch(this,e,super::dispatchTouchEvent);
     if(e.getActionMasked()==MotionEvent.ACTION_DOWN){
       drag=null;
       for(int i=0;i<handles.size();i++){
@@ -203,7 +204,7 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
     }
     return super.dispatchKeyEvent(event);
   }
-  @Override public void onBackPressed(){
+  @Override public void onBackPressed(){ if(extensionsSwipe.dismiss())return;
     Activity child=getLocalActivityManager().getActivity(ids[focused]);
     if(child instanceof ModuleActivity && ((ModuleActivity)child).consumeModuleBack())return;
     finish();
@@ -212,7 +213,7 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
     super.onSaveInstanceState(state);state.putFloatArray("shares",weights);state.putInt("focused",focused);
   }
   @Override public void onWindowFocusChanged(boolean focus){
-    super.onWindowFocusChanged(focus);
+    super.onWindowFocusChanged(focus); if(focus)extensionsSwipe.installEdge(this);
     if(focus && getWindow().getInsetsController()!=null){
       getWindow().getInsetsController().setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
       getWindow().getInsetsController().hide(WindowInsets.Type.statusBars());

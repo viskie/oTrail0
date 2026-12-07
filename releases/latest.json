@@ -1,8 +1,8 @@
 {
-  "versionCode": 77,
-  "versionName": "0.5.3",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.3-debug.apk",
-  "sha256": "a89fd831c6955c9b6b8921e345ca3da704c1372b67090e4a6891ce172db31181",
-  "sizeBytes": 42482150,
-  "notes": "Swipe left from the right side of the map, a module or the workspace to open Extensions. Destination search and Debian Shell can use the installed KB. Explicit keyboard deactivation is respected."
+  "versionCode": 78,
+  "versionName": "0.5.4",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.4-debug.apk",
+  "sha256": "72e580744e17499597784572bef4189f76cf64b772ffe41c9e5dd7024578a1db",
+  "sizeBytes": 42492334,
+  "notes": "Swipe right from the left edge to reveal installed module controls over the current screen. Tap outside the panel or press Back to dismiss."
 }

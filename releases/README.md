@@ -1,5 +1,9 @@
 # Installable builds
 
+## 0.5.4
+
+Swipe right from the left edge to reveal installed module controls over the current screen. Tap outside the panel or press Back to dismiss.
+
 ## 0.5.3
 
 Swipe left from the right side of the map, a module or the workspace to open Extensions. Destination search and Debian Shell can use the installed KB. Explicit keyboard deactivation is respected.

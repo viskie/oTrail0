@@ -107,7 +107,7 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
   @Override protected void onResume(){super.onResume();log("resume","");if(module!=null)try{module.resume();}catch(RuntimeException e){failed(e);}}
   @Override protected void onPause(){log("pause","");if(module!=null)try{module.pause();}catch(RuntimeException e){CrashReports.save(this,"Module pause",e);}super.onPause();}
   boolean consumeModuleBack(){return module!=null&&module.backPressed();}
-  @Override public void onBackPressed(){if(consumeModuleBack())return;super.onBackPressed();}
+  @Override public void onBackPressed(){ if(extensionsSwipe.dismiss())return;if(consumeModuleBack())return;super.onBackPressed();}
   @Override protected void onDestroy(){
     log("close","");
     if(module!=null){
@@ -159,6 +159,6 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
     floatingBack=null;
   }
   private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
-  @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus){getWindow().setDecorFitsSystemWindows(false);android.view.WindowInsetsController controller=getWindow().getDecorView().getWindowInsetsController();if(controller!=null){controller.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);controller.hide(android.view.WindowInsets.Type.systemBars());}}}
+  @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus); if(focus)extensionsSwipe.installEdge(this);if(focus){getWindow().setDecorFitsSystemWindows(false);android.view.WindowInsetsController controller=getWindow().getDecorView().getWindowInsetsController();if(controller!=null){controller.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);controller.hide(android.view.WindowInsets.Type.systemBars());}}}
 
 }
