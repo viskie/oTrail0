@@ -7,7 +7,7 @@ Fetch `origin/main` before changing a module. Check `git status --short --branch
 - The host APK lives in `app/`. Android system roles, exported components, permission declarations and resources must be registered here. Downloaded DEX modules cannot add manifest components to an installed APK.
 - `modules/api/` defines the interface exposed to downloaded code. The host-side loader, catalogue verification, module activity and workspace are in `modules/src/main/java/in/otrail/`.
 - `modules/modN/src/` contains independently released UI and logic. Look up module IDs, entry classes and minimum compatible hosts in `scripts/build-module.py`. Set a new minimum host when a module calls a newly added host API.
-- `UiConfig.java` and `AppStyle.java` define shared visual tokens. `ModuleAppearance` applies module button accents. GOD, Debian Shell and BTKEYBOARD retain their own controls. Preserve workspace input dispatch, HID queue ordering and user data when changing adjacent features.
+- `UiConfig.java` and `AppStyle.java` define shared visual tokens. `ModuleAppearance` applies module button accents. TP, Debian Shell and Browser use the host purple button style. GOD and BTKEYBOARD retain their module controls. Preserve workspace input dispatch, HID queue ordering and user data when changing adjacent features.
 - Android owns runtime grants and default roles. Check the current grant before asking, deliver results to the module that requested them, and keep incoming call and message handlers functional when a module screen is closed.
 
 ## Build and verify

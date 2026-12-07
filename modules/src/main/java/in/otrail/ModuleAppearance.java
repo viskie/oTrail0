@@ -11,15 +11,56 @@ import java.util.WeakHashMap;
 /** Module controls retain their bounds, state colours and click/long-click handlers. */
 final class ModuleAppearance {
   static boolean applies(String id) {
-    return !"mod1".equals(id) && !"mod3".equals(id) && !"mod4".equals(id);
+    return !"mod1".equals(id) && !"mod4".equals(id);
   }
-  static void attach(View root) {
+  static boolean purpleModule(String id) {
+    return "mod3".equals(id) || "mod11".equals(id) || "mod13".equals(id);
+  }
+  static void attachHost(android.app.Activity activity) {
+    if (!(activity instanceof ModuleActivity))
+      attach(activity.getWindow().getDecorView(),true);
+  }
+  static void attach(View root,boolean purple) {
     ModuleAppearance style = new ModuleAppearance();
-    root.getViewTreeObserver().addOnGlobalLayoutListener(() -> style.apply(root));
+    root.getViewTreeObserver().addOnGlobalLayoutListener(() -> style.apply(root,purple,root));
   }
   private final WeakHashMap<Button,Boolean> styled = new WeakHashMap<>();
-  private void apply(View view) {
+  private final WeakHashMap<View,android.graphics.drawable.Drawable> applied = new WeakHashMap<>();
+  private void apply(View view,boolean purple,View root) {
+    if(view!=root && view.getContext() instanceof ModuleActivity && !(root.getContext() instanceof ModuleActivity)) return;
+    if(purple && view instanceof LinearLayout row && row.isClickable()
+        && row.getContext() instanceof ModuleActivity module
+        && "mod13".equals(module.getIntent().getStringExtra("id"))
+        && row.getChildCount()==1 && row.getChildAt(0) instanceof LinearLayout labels
+        && labels.getChildCount()>0 && labels.getChildAt(0) instanceof TextView title
+        && !(title instanceof EditText) && !applied.containsKey(row)){
+      row.setBackground(new PurpleButtonDrawable());
+      int pad=Math.round(UiConfig.BUTTON_HORIZONTAL_PADDING_DP*row.getResources().getDisplayMetrics().density);
+      row.setPadding(pad,row.getPaddingTop(),pad,row.getPaddingBottom());
+      title.setTypeface(Typeface.create(UiConfig.BUTTON_FONT,UiConfig.BUTTON_FONT_STYLE));
+      title.setTextSize(UiConfig.BUTTON_SIZE_SP);
+      title.setTextColor(UiConfig.BUTTON_LABEL);
+      applied.put(row,row.getBackground());
+    }
+    if(purple && view instanceof ImageButton icon){
+      if(!applied.containsKey(icon)||applied.get(icon)!=icon.getBackground()){
+        icon.setBackgroundTintList(null);icon.setBackground(new PurpleButtonDrawable());
+        applied.put(icon,icon.getBackground());
+      }
+      return;
+    }
     if (view instanceof Button b && !(b instanceof CompoundButton)) {
+      if(purple){
+        if(applied.containsKey(b)&&applied.get(b)==b.getBackground())return;
+        AppStyle.button(b);
+        // Compact keyboard rows and icon-only controls have explicit, narrow cells.
+        int width=b.getWidth();
+        int padding=b.getPaddingLeft();
+        if(width>0) padding=Math.min(padding,Math.max(0,(width-(int)Math.ceil(b.getPaint().measureText(b.getText().toString())))/2));
+        b.setPadding(padding,0,padding,0);
+        applied.put(b,b.getBackground());
+        return;
+      }
       if (styled.put(b,true)!=null) return;
       b.setTypeface(Typeface.create(UiConfig.BUTTON_FONT,UiConfig.BUTTON_FONT_STYLE));
       if (b.getForeground()!=null) return;
@@ -29,7 +70,7 @@ final class ModuleAppearance {
       rim.setStroke(Math.max(1,Math.round(density)),UiConfig.BUTTON_BORDER);
       b.setForeground(new RippleDrawable(ColorStateList.valueOf(UiConfig.BUTTON_RIPPLE & 0x55ffffff),rim,null));
     } else if (view instanceof ViewGroup group && !(view instanceof WebView)) {
-      for(int i=0;i<group.getChildCount();i++) apply(group.getChildAt(i));
+      for(int i=0;i<group.getChildCount();i++) apply(group.getChildAt(i),purple,root);
     }
   }
 }

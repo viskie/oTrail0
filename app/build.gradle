@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'in.otrail'
     compileSdk { version = release(37) { minorApiLevel = 0 } }
-    defaultConfig { applicationId (project.hasProperty('validationBuild') ? 'in.otrail.validation' : 'in.otrail'); minSdk 30; targetSdk 35; versionCode 69; versionName '0.4.46'; testInstrumentationRunner (project.findProperty('testRunner') ?: 'in.otrail.BackupInstrumentation') }
+    defaultConfig { applicationId (project.hasProperty('validationBuild') ? 'in.otrail.validation' : 'in.otrail'); minSdk 30; targetSdk 35; versionCode 70; versionName '0.4.47'; testInstrumentationRunner (project.findProperty('testRunner') ?: 'in.otrail.BackupInstrumentation') }
     sourceSets.main.java.srcDir('../modules/src/main/java')
     sourceSets.main.java.srcDir('../modules/api/src/main/java')
     // oPay's pure core is unit-tested on the JVM; the module itself ships separately.
@@ -56,12 +56,15 @@ def generateUiTheme = tasks.register('generateUiTheme') {
             match.group(1)
         }
         def values = new StringBuilder('<resources>\n')
-        ['BLUE','PURPLE','ACCENT_TEXT','SECONDARY','BACKGROUND','BUTTON','BUTTON_TEXT','INK','MUTED'].each { name ->
+        ['BLUE','PURPLE','ACCENT_TEXT','SECONDARY','BACKGROUND','BUTTON','BUTTON_TEXT','BUTTON_LABEL','INK','MUTED'].each { name ->
             values.append("<color name=\"ui_${name.toLowerCase()}\">#${literal(name).substring(2)}</color>\n")
         }
         ['BODY_FONT','BUTTON_FONT'].each { name ->
             values.append("<string name=\"ui_${name.toLowerCase()}\" translatable=\"false\">${literal(name)[1..-2]}</string>\n")
         }
+        values.append("<dimen name=\"ui_button_height\">${literal('BUTTON_MIN_HEIGHT_DP')}dp</dimen>\n")
+        values.append("<dimen name=\"ui_button_padding\">${literal('BUTTON_HORIZONTAL_PADDING_DP')}dp</dimen>\n")
+        values.append("<integer name=\"ui_button_font_style\">${literal('BUTTON_FONT_STYLE')}</integer>\n")
         values.append("<dimen name=\"ui_button_size\">${literal('BUTTON_SIZE_SP')}sp</dimen>\n</resources>\n")
         def output = new File(uiThemeOutput.get().asFile, 'values/ui_config_theme.xml')
         output.parentFile.mkdirs()

@@ -1,5 +1,9 @@
 # Installable builds
 
+## 0.4.47 — 2026-12-07
+
+Shared purple buttons for the host APK, TP, Debian Shell and Browser. Compact labels, padding, minimum height and the two-pixel neon border glow are configured in UiConfig.
+
 ## 0.4.45 — 2026-12-03
 
 Floating Notes icon is now draggable and remembers its position; tapping it opens a context note file in DOCS beside the current module. Debian Shell autocomplete and history insertion replace the typed prefix atomically. Map raster tile scaling is zoom-aware; satellite uses native pixels while offline vector rendering is unchanged.

@@ -311,7 +311,7 @@ final class NotesOverlay implements Application.ActivityLifecycleCallbacks {
   }
 
   public void onActivityResumed(Activity a) { refresh(a); }
-  public void onActivityCreated(Activity a, Bundle state) {}
+  public void onActivityCreated(Activity a, Bundle state) { ModuleAppearance.attachHost(a); }
   public void onActivityStarted(Activity a) {}
   public void onActivityPaused(Activity a) {}
   public void onActivityStopped(Activity a) {}

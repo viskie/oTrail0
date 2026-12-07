@@ -99,3 +99,7 @@ outputs use per-player device preferences and inspect actual routed devices, rem
 duplicate streams if Android sends them to one output. Dual Bluetooth or Bluetooth +
 aux remains dependent on OS/device support, with system Bluetooth settings provided.
 App-level multi-device playback is best effort, not guaranteed sample-synchronised.
+
+### Purple button styling
+
+The base app, TP, Debian Shell and Browser use the button settings in `UiConfig.java`. Set `BUTTON_FACE`, `BUTTON_ACTIVE_FILL`, `BUTTON_BORDER` and `BUTTON_LABEL` for the normal and active palette. `BUTTON_FONT`, `BUTTON_FONT_STYLE` and `BUTTON_SIZE_SP` control labels. Horizontal padding and minimum height use dp. `BUTTON_GLOW_PX` controls the halo outside the rim in physical pixels (default 2), independent of screen density. Rebuild the host APK to apply changes.

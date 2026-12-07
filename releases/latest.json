@@ -1,8 +1,8 @@
 {
-  "versionCode": 69,
-  "versionName": "0.4.46",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.4.46-debug.apk",
-  "sha256": "ada7cdbc5c1444d426347da8c4ee9738fa2ca00a336d6afb75ca4e9a8ee65765",
-  "sizeBytes": 42455880,
-  "notes": "Adds simple string notes for GPS stops and fixes editable from recorded-stop lists and map stop popups. Adds main-menu media sync, closable workspace sections, and cursor-aware Debian Shell autocomplete/history. Publishes CAM 1.0.2 and Debian Shell 2.1.13."
+  "versionCode": 70,
+  "versionName": "0.4.47",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.4.47-debug.apk",
+  "sha256": "7a817922ed8442dd583b24490f14d152ff181e19e3660fc05b03c5fa37958705",
+  "sizeBytes": 43309982,
+  "notes": "Shared purple buttons for the host APK, TP, Debian Shell and Browser. Compact labels, padding, minimum height and the two-pixel neon border glow are configured in UiConfig."
 }

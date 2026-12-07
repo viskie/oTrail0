@@ -141,12 +141,7 @@ final class AppDialogs extends AlertDialog.Builder {
   }
 
   private static void styleButton(Button button, Style style) {
-    button.setTextColor(
-        new ColorStateList(
-            new int[][] {{-android.R.attr.state_enabled}, {}},
-            new int[] {style.disabledButtonTextColor, style.buttonTextColor}));
-    button.setTypeface(Typeface.create(style.buttonFont, style.buttonFontStyle));
-    button.setTextSize(style.buttonSizeSp * UiConfig.DIALOG_TEXT_SCALE);
+    AppStyle.button(button);
   }
 
   private static Typeface bodyTypeface(Typeface existing, Style style) {

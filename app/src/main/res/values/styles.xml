@@ -15,6 +15,7 @@
         <item name="android:statusBarColor">@color/ui_background</item>
         <item name="android:navigationBarColor">@color/ui_background</item>
         <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:alertDialogTheme">@style/ModuleDialog</item>
         <item name="android:buttonStyle">@style/TrailButton</item>
         <item name="android:buttonBarPositiveButtonStyle">@style/TrailButton</item>
         <item name="android:buttonBarNegativeButtonStyle">@style/TrailButton</item>
@@ -25,9 +26,14 @@
         <item name="android:fontFamily">@string/ui_button_font</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:textSize">@dimen/ui_button_size</item>
-        <item name="android:textColor">@color/ui_button_text</item>
-        <item name="android:backgroundTint">@color/ui_button</item>
-        <item name="android:minHeight">44dp</item>
+        <item name="android:textColor">@color/ui_button_label</item>
+        <item name="android:background">@drawable/trail_button</item>
+        <item name="android:backgroundTint">@null</item>
+        <item name="android:textStyle">@integer/ui_button_font_style</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingLeft">@dimen/ui_button_padding</item>
+        <item name="android:paddingRight">@dimen/ui_button_padding</item>
+        <item name="android:minHeight">@dimen/ui_button_height</item>
         <item name="android:paddingTop">0dp</item>
         <item name="android:paddingBottom">0dp</item>
     </style>
@@ -45,9 +51,9 @@
         <item name="android:buttonBarNegativeButtonStyle">@style/ModuleDialogAction</item>
         <item name="android:buttonBarNeutralButtonStyle">@style/ModuleDialogAction</item>
     </style>
-    <style name="ModuleDialogAction" parent="android:style/Widget.Material.Button.Borderless">
+    <style name="ModuleDialogAction" parent="TrailButton">
         <item name="android:fontFamily">@string/ui_button_font</item>
-        <item name="android:textColor">@color/ui_button</item>
+        <item name="android:textColor">@color/ui_button_label</item>
         <item name="android:textAllCaps">false</item>
     </style>
 </resources>

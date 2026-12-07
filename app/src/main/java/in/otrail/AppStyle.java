@@ -23,12 +23,12 @@ public static void button(Button b, int emphasis) {
     b.setLetterSpacing(.01f);
     b.setStateListAnimator(null);
 
-    b.setMinHeight(dp(b, 34));
-    b.setMinimumHeight(dp(b, 34));
+    b.setMinHeight(dp(b, BUTTON_MIN_HEIGHT_DP));
+    b.setMinimumHeight(dp(b, BUTTON_MIN_HEIGHT_DP));
     b.setMinWidth(0);
     b.setMinimumWidth(0);
 
-    android.graphics.drawable.Drawable neon = NeonBorderDrawable.button(b);
+    android.graphics.drawable.Drawable neon = new PurpleButtonDrawable();
 
     b.setBackgroundTintList(null);
 
@@ -41,9 +41,9 @@ public static void button(Button b, int emphasis) {
     );
 
     b.setPadding(
-        dp(b, BUTTON_INNER_PADDING_DP + 6),
+        dp(b, BUTTON_HORIZONTAL_PADDING_DP),
         0,
-        dp(b, BUTTON_INNER_PADDING_DP + 6),
+        dp(b, BUTTON_HORIZONTAL_PADDING_DP),
         0
     );
 
@@ -55,7 +55,7 @@ public static void button(Button b, int emphasis) {
             },
             new int[]{
                 BUTTON_DISABLED_TEXT,
-                BUTTON_TEXT
+                BUTTON_LABEL
             }
         )
     );
