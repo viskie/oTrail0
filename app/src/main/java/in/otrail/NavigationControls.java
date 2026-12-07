@@ -269,26 +269,12 @@ void search() {
         new LinearLayout.LayoutParams(-1, dp(235))
     );
 
-    try {
-      View keyboard = KeyboardHost.create(activity, new in.otrail.modules.KeyboardV1.Target() {
-        public void text(String value) {
-          int a = Math.max(0, query.getSelectionStart());
-          int b = Math.max(0, query.getSelectionEnd());
-          query.getText().replace(Math.min(a,b), Math.max(a,b), value);
-        }
-        public void key(int code, int meta) {
-          long now = android.os.SystemClock.uptimeMillis();
-          for (int action : new int[]{android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP})
-            query.dispatchKeyEvent(new android.view.KeyEvent(now, now, action, code, 0, meta));
-        }
-      });
-      query.setShowSoftInputOnFocus(false);
+    View keyboard = KeyboardHost.attach(activity, query);
+    if (keyboard != null) {
       root.addView(keyboard);
       // Let results give up space to the keyboard on shorter displays.
       scroll.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(80), 1));
       query.requestFocus();
-    } catch (Exception | LinkageError unavailable) {
-      android.util.Log.d("DestinationSearch", "Using system keyboard", unavailable);
     }
 
     android.app.AlertDialog dialog =

@@ -1,7 +1,9 @@
 package in.otrail;
 
+import android.app.Activity;
 import android.content.Context;
 import android.view.View;
+import android.widget.EditText;
 import in.otrail.modules.KeyboardV1;
 import in.otrail.modules.ModuleV1;
 import java.io.IOException;
@@ -37,5 +39,32 @@ final class KeyboardHost {
     // A shell or IME may detach and reuse this exact view. Its key listeners
     // own the keyboard instance for the lifetime of the view.
     return view;
+  }
+
+  /**
+   * Embed the active KB module keyboard below an EditText, disabling the system soft keyboard.
+   * Returns the keyboard view on success, or null if the KB module is unavailable.
+   */
+  static View attach(Activity activity, EditText field) {
+    if (activity == null || field == null) return null;
+    try {
+      View keyboard = create(activity, new KeyboardV1.Target() {
+        public void text(String value) {
+          int a = Math.max(0, field.getSelectionStart());
+          int b = Math.max(0, field.getSelectionEnd());
+          field.getText().replace(Math.min(a, b), Math.max(a, b), value);
+        }
+        public void key(int code, int meta) {
+          long now = android.os.SystemClock.uptimeMillis();
+          for (int action : new int[] { android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP })
+            field.dispatchKeyEvent(new android.view.KeyEvent(now, now, action, code, 0, meta));
+        }
+      });
+      field.setShowSoftInputOnFocus(false);
+      return keyboard;
+    } catch (Exception | LinkageError unavailable) {
+      android.util.Log.d("KeyboardHost", "KB module unavailable", unavailable);
+      return null;
+    }
   }
 }
