@@ -104,6 +104,9 @@ public static void button(Button b, int emphasis) {
         (int)(Color.green(from)*(1-t)+Color.green(to)*t),
         (int)(Color.blue(from)*(1-t)+Color.blue(to)*t));
   }
+  public static android.graphics.drawable.Drawable popupBackground(android.content.Context context){
+    return AppDialogs.panel(context.getResources(), AppDialogs.defaultStyle());
+  }
   public static android.graphics.drawable.Drawable canvas(){
     if(!VIBRANT_FINISH)return new ColorDrawable(BACKGROUND);
     int[] colors=new int[CANVAS_SPECTRUM.length];

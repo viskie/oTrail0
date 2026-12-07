@@ -62,7 +62,7 @@ final class AppDialogs extends AlertDialog.Builder {
       View decor = dialog.getWindow().getDecorView();
       AppStyle.nativeTextTree(decor);
       styleContent(decor, style);
-      dialog.getWindow().setBackgroundDrawable(panel(decor, style));
+      dialog.getWindow().setBackgroundDrawable(panel(decor.getResources(), style));
     }
 
     int titleId =
@@ -154,8 +154,8 @@ final class AppDialogs extends AlertDialog.Builder {
     };
   }
 
-  private static Drawable panel(View view, Style style) {
-    float density = view.getResources().getDisplayMetrics().density;
+  static Drawable panel(android.content.res.Resources resources, Style style) {
+    float density = resources.getDisplayMetrics().density;
     float radius = style.cornerRadiusDp * density;
     GradientDrawable fill =
         new GradientDrawable(

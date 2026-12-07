@@ -42,6 +42,7 @@
         <item name="android:alertDialogTheme">@style/ModuleDialog</item>
     </style>
     <style name="ModuleDialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/navigation_popup</item>
         <item name="android:fontFamily">@string/ui_body_font</item>
         <item name="android:colorAccent">@color/ui_button</item>
         <item name="android:colorBackground">@color/ui_background</item>

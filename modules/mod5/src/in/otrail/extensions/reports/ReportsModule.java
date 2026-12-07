@@ -258,13 +258,13 @@ public final class ReportsModule implements ModuleV1 {
   private void chooseCustomRange() {
     Calendar first = Calendar.getInstance();
     first.setTimeInMillis(start);
-    new DatePickerDialog(activity, (view, y, m, d) -> {
+    showPicker(new DatePickerDialog(activity, (view, y, m, d) -> {
       Calendar from = Calendar.getInstance();
       from.set(y, m, d, 0, 0, 0);
       from.set(Calendar.MILLISECOND, 0);
       Calendar initial = Calendar.getInstance();
       initial.setTimeInMillis(Math.max(from.getTimeInMillis(), end - 1));
-      new DatePickerDialog(activity, (view2, y2, m2, d2) -> {
+      showPicker(new DatePickerDialog(activity, (view2, y2, m2, d2) -> {
         Calendar to = Calendar.getInstance();
         to.set(y2, m2, d2, 0, 0, 0);
         to.set(Calendar.MILLISECOND, 0);
@@ -276,9 +276,14 @@ public final class ReportsModule implements ModuleV1 {
         updateRangeLabel();
         reload();
       }, initial.get(Calendar.YEAR), initial.get(Calendar.MONTH),
-          initial.get(Calendar.DAY_OF_MONTH)).show();
+          initial.get(Calendar.DAY_OF_MONTH)));
     }, first.get(Calendar.YEAR), first.get(Calendar.MONTH),
-        first.get(Calendar.DAY_OF_MONTH)).show();
+        first.get(Calendar.DAY_OF_MONTH)));
+  }
+
+  private void showPicker(DatePickerDialog picker) {
+    picker.show();
+    picker.getWindow().setBackgroundDrawable(in.otrail.AppStyle.popupBackground(activity));
   }
 
   private void computeRange() {

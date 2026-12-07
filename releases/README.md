@@ -1,5 +1,9 @@
 # Installable builds
 
+## 0.5.5
+
+Installed modules use the settings gradient and open by tapping their row. Module dialogs share the navigation search background, including custom popups in TP 1.3.2 and Reports 1.0.2.
+
 ## 0.5.4
 
 Swipe right from the left edge to reveal installed module controls over the current screen. Tap outside the panel or press Back to dismiss.

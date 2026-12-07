@@ -1,8 +1,8 @@
 {
-  "versionCode": 78,
-  "versionName": "0.5.4",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.4-debug.apk",
-  "sha256": "72e580744e17499597784572bef4189f76cf64b772ffe41c9e5dd7024578a1db",
-  "sizeBytes": 42492334,
-  "notes": "Swipe right from the left edge to reveal installed module controls over the current screen. Tap outside the panel or press Back to dismiss."
+  "versionCode": 79,
+  "versionName": "0.5.5",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.5-debug.apk",
+  "sha256": "b8c27e1240bcd2f54bead35f44e1f5dde3477e0b5db090f16deb1e056bbe6c78",
+  "sizeBytes": 42493613,
+  "notes": "Installed modules use the settings gradient and open by tapping their row. Module dialogs share the navigation search background, including custom popups in TP 1.3.2 and Reports 1.0.2."
 }

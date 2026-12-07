@@ -100,7 +100,7 @@ final class ExtensionsSwipe {
     overlay.addView(shade);
     width=Math.min(dp(a,340),Math.max(1,Math.round(decor.getWidth()*.84f)));
     sheet=new LinearLayout(a);sheet.setOrientation(LinearLayout.VERTICAL);
-    sheet.setClickable(true);sheet.setBackgroundColor(UiConfig.MODULE_BACKGROUND);
+    sheet.setClickable(true);sheet.setBackground(AppStyle.canvas());
     sheet.setPadding(dp(a,12),dp(a,12),dp(a,12),dp(a,12));
     overlay.addView(sheet,new FrameLayout.LayoutParams(width,-1,Gravity.LEFT));
     LinearLayout header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);sheet.addView(header);
@@ -127,7 +127,10 @@ final class ExtensionsSwipe {
             boolean active=r.version().equals(store.active(r.id()));
             LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);list.addView(row);
             row.addView(label(a,r.name()+" · "+r.version()),new LinearLayout.LayoutParams(0,-2,1));
-            button(a,row,active?"Open":"Activate",()->{
+            row.setMinimumHeight(dp(a,48));
+            row.setFocusable(true);
+            row.setContentDescription((active?"Open ":"Activate and open ")+r.name()+" "+r.version());
+            row.setOnClickListener(v->{
               dismiss();
               Intent launch=new Intent(a,ModuleActivity.class).putExtra("id",r.id());
               if(active){a.startActivity(launch);return;}

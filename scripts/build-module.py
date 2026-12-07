@@ -8,14 +8,14 @@ modules={'god':('GOD','mod1','in.otrail.extensions.mod1.SourceStudio',23,35),
          'cam':('CAM','mod2','in.otrail.extensions.cam.CameraModule',24,30),
          'bt':('BTKEYBOARD','mod4','in.otrail.extensions.btkeyboard.BtKeyboardModule',57,30),
          'logger':('LOGGER','mod6','in.otrail.extensions.logger.LoggerModule',58,30),
-         'reports':('REPORTS','mod5','in.otrail.extensions.reports.ReportsModule',53,30),
+         'reports':('REPORTS','mod5','in.otrail.extensions.reports.ReportsModule',79,30),
          'pop3':('POP3','mod7','in.otrail.extensions.pop3.Pop3Module',53,30),
          'files':('FILES','mod8','in.otrail.extensions.files.FileManagerModule',53,30),
          'phone':('PHONE','mod9','in.otrail.extensions.phone.PhoneModule',67,30),
          'sms':('SMS','mod10','in.otrail.extensions.sms.SmsModule',67,30),
          'browser':('BROWSER','mod11','in.otrail.extensions.browser.BrowserModule',53,30),
          'opay':('UPI-Pe','mod12','in.otrail.extensions.opay.OpayModule',64,30),
-         'docs':('TP','mod13','in.otrail.extensions.docs.DocsModule',65,30),
+         'docs':('TP','mod13','in.otrail.extensions.docs.DocsModule',79,30),
          'kb':('KB','mod14','in.otrail.extensions.kb.KeyboardModule',74,30)}
 name,mid,entry,min_app,min_sdk=modules[args.module]
 # Vendored pure-Java libraries (for example the ZXing QR codec) are linked into the
@@ -59,14 +59,14 @@ notes={'god':'Three-column landscape controls; existing GOD settings, drafts, so
        'cam':'Camera2 photo capture, geotags/time/stop metadata, photo index, stop albums, configurable public photo folder, and media sync by capture time with stop association. Controls follow camera capabilities.',
        'bt':'Split keyboard with draggable halves, haptic key feedback, bulk text through the existing HID queue, and single or multiple file sharing.',
        'logger':'Host-observed module lifecycle, task and crash log with searchable UI, error filter and text export.',
-       'reports':'Interactive daily, weekly, monthly and custom trail reports with distance cards, a tappable activity chart and derived insights from recorded GPS data.',
+       'reports':'Custom date range pickers use the navigation search popup background.',
        'pop3':'Multi-mailbox POP3 client with an offline inbox per account, encrypted transport and automatic sync whenever the module opens.',
        'files':'Integrated TP open and save picker for local, Debian and configured SFTP folders.',
        'phone':'Activation requests the default phone role, followed by outstanding phone and notification permissions. Includes system call controls.',
        'sms':'Activation requests the default SMS role, followed by outstanding messaging and notification permissions.',
        'browser':'Independent tabs, desktop Firefox user agent for all requests, compact toolbar/dev tools, and persistent cookies.',
        'opay':'Screenshots enabled in UPI-Pe. The payment form identifies names supplied by scanned QRs.',
-       'docs':'Single-page editor and terminal settings with 5–50 px font dropdowns, line spacing, terminal visibility and pane width.',
+       'docs':'Settings, selection dialogs and dropdowns use the navigation search popup background.',
        'kb':'Fast two-thumb typing: key gaps select the nearest key, overlapping presses type in touch-down order, and backspace repeat follows its own finger.'}[args.module]
 release=dict(manifest,url='https://raw.githubusercontent.com/viskie/oTrail0/main/modules/releases/'+output.name,sha256=hashlib.sha256(output.read_bytes()).hexdigest(),sizeBytes=output.stat().st_size,notes=notes)
 if args.module=='god':

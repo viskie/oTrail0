@@ -238,13 +238,14 @@ public final class DocsModule implements ModuleV1 {
       @Override public View getDropDownView(int position, View recycled, android.view.ViewGroup parent) {
         TextView value = (TextView) super.getDropDownView(position,recycled,parent);
         value.setTextColor(TEXT); value.setTextSize(14);
-        value.setBackgroundColor(position==dropdown.getSelectedItemPosition()?BORDER:SURFACE_ALT);
+        value.setTextColor(in.otrail.UiConfig.DIALOG_BODY_COLOR);
+        value.setBackgroundColor(position==dropdown.getSelectedItemPosition()?0x337800bb:0);
         return value;
       }
     };
     adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
     dropdown.setAdapter(adapter);dropdown.setSelection(Math.max(0,selected));
-    dropdown.setPopupBackgroundDrawable(panel(SURFACE_ALT,BORDER,8));
+    dropdown.setPopupBackgroundDrawable(in.otrail.AppStyle.popupBackground(activity));
     dropdown.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffc99aff));
     row.addView(dropdown,new LinearLayout.LayoutParams(dp(130),dp(44)));
     form.addView(row);
@@ -281,7 +282,7 @@ public final class DocsModule implements ModuleV1 {
     };
     enabled.setOnCheckedChangeListener((v,checked)->toggle.run());toggle.run();
     ScrollView scroll=new ScrollView(activity);scroll.addView(form);
-    scroll.setPadding(dp(16),dp(8),dp(16),0); scroll.setBackgroundColor(SURFACE);
+    scroll.setPadding(dp(16),dp(8),dp(16),0);
     new AlertDialog.Builder(activity).setTitle("TP settings").setView(scroll)
         .setNegativeButton("Cancel",null).setPositiveButton("Apply",(dialog,which)->{
           prefs().edit().putString("editorFamily",families[family.getSelectedItemPosition()])
@@ -1910,7 +1911,7 @@ public final class DocsModule implements ModuleV1 {
   private AlertDialog darkDialog(String heading, View body) {
     LinearLayout box = new LinearLayout(activity);
     box.setOrientation(LinearLayout.VERTICAL);
-    box.setBackground(panel(SURFACE, BORDER, 12));
+
     box.setPadding(dp(14), dp(12), dp(14), dp(12));
     if (heading != null && !heading.isEmpty()) {
       TextView text = label(heading, 14, ACCENT);
@@ -1922,7 +1923,7 @@ public final class DocsModule implements ModuleV1 {
     AlertDialog dialog = new AlertDialog.Builder(activity).setView(box).create();
     dialog.show();
     if (dialog.getWindow() != null) {
-      dialog.getWindow().setBackgroundDrawable(panel(SURFACE, BORDER, 12));
+      dialog.getWindow().setBackgroundDrawable(in.otrail.AppStyle.popupBackground(activity));
       dialog.getWindow().setDimAmount(0.55f);
     }
     return dialog;
