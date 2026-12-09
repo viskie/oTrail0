@@ -4,7 +4,7 @@ Debian Shell is the map launcher and shell-manager UI. It does **not** carry the
 
 ## Shared image
 
-The verified Debian Bookworm ARM64 root filesystem is packaged with **GOD 4.2.0 (`mod1`)**. Install and activate GOD first. Debian Shell starts GOD's `shellSetup` task once, and both GOD's simple Shell tab and this module launch the same private image at:
+The verified Debian Trixie ARM64 root filesystem is packaged with **GOD 4.3.0 (`mod1`)**. Install and activate GOD first. Debian Shell starts GOD's `shellSetup` task once, and both GOD's simple Shell tab and this module launch the same private image at:
 
 `files/modules/data/mod1/debian/rootfs`
 
@@ -52,4 +52,4 @@ Shell, session and terminal failures are reported to the **LOGGER** module (`mod
 
 ## Compatibility
 
-Debian Shell 2.1.8 requires host oTraiL 0.4.38 (61) or newer and GOD 4.2.0. It uses the host's packaged PRoot binaries. Shells share the app UID; the fake Debian root is not Android root.
+Debian Shell 2.1.17 requires host oTraiL 0.4.38 (61) or newer and GOD 4.3.0. It uses the host's packaged PRoot binaries. Shells share the app UID; the fake Debian root is not Android root.

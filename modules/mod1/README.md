@@ -1,4 +1,4 @@
-# GOD — downloadable source studio and Debian image (module ID `mod1`, version 4.2.0)
+# GOD — downloadable source studio and Debian image (module ID `mod1`, version 4.3.0)
 
 All screens and work execute inside oTraiL. No Termux, external application, build server or remote compiler is required. GOD contains the editor, native build workflow, its simple Shell tab and the verified shared Debian Bookworm ARM64 image. Debian Shell (`mod3`) is the separate map launcher and multi-tab shell-manager UI.
 
@@ -21,7 +21,7 @@ Toolchains are signed catalog entries with their own versions, download files, h
 
 ## Shared Debian image
 
-GOD 4.2.0 owns the downloaded Debian image and extracts it under `files/modules/data/mod1/debian/rootfs`. The simple Shell tab and Debian Shell 2.0.0 both launch that image through the host APK's PRoot binaries. Debian Shell only supplies the map icon and shell-management UI; installing it without GOD produces an explicit “install GOD” message rather than a second copy of the image.
+GOD 4.3.0 owns the downloaded Debian image and extracts it under `files/modules/data/mod1/debian/rootfs`. The simple Shell tab and Debian Shell 2.0.0 both launch that image through the host APK's PRoot binaries. Debian Shell only supplies the map icon and shell-management UI; installing it without GOD produces an explicit “install GOD” message rather than a second copy of the image.
 
 ## Storage and integrity
 

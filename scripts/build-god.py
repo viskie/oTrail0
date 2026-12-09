@@ -194,14 +194,14 @@ def package(debian_only=False):
         hosts = old_catalog['toolchains'][0]['githubHostKeys']
 
     rootfs = dict(
-        file='debian-bookworm-arm64-20261117-rootfs.tar.xz',
+        file='debian-trixie-arm64-20261209-rootfs.tar.xz',
         entry='debian/rootfs.tar.xz',
-        url='https://images.linuxcontainers.org/images/debian/bookworm/arm64/default/20261117_05%3A24/rootfs.tar.xz',
-        sha256='125416b51b1272db7abd932bc7cc5f286fd29a190cb5a1b18460500f5448d5fc',
-        sizeBytes=95026816)
+        url='https://images.linuxcontainers.org/images/debian/trixie/arm64/default/20261209_05%3A24/rootfs.tar.xz',
+        sha256='d5226cb79316e6e724b37c9fc9fc2cb581eb65b2cda3879bcabcadbc50a45985',
+        sizeBytes=90370168)
     latest_functions = dict(
         commit='0.4.34',
-        title='GOD 4.2 shared Debian image and shell manager',
+        title='GOD 4.3 shared Debian image and shell manager',
         functions=[
             'GOD owns and provisions the shared Debian ARM64 image',
             'Debian Shell supplies the map icon and multi-tab shell manager',
@@ -211,9 +211,9 @@ def package(debian_only=False):
             'Stable terminal scrolling no longer jumps while typing',
         ])
     metadata = dict(
-        id='god-java-0.4.34-v4.2.0',
-        name='GOD 4.2 shared Debian image and shell manager',
-        version='4.2.0',
+        id='god-java-0.4.34-v4.3.0',
+        name='GOD 4.3 shared Debian image and shell manager',
+        version='4.3.0',
         api=1,
         minApp=57,
         minSdk=35,
@@ -251,12 +251,12 @@ def package(debian_only=False):
     god_manifest = dict(
         id='mod1',
         name='GOD',
-        version='4.2.0',
+        version='4.3.0',
         api=1,
         minApp=57,
         minSdk=35,
         entry='in.otrail.extensions.mod1.SourceStudio')
-    god_package = RELEASES / 'GOD-4.2.0.oTrail0'
+    god_package = RELEASES / 'GOD-4.3.0.oTrail0'
     if not debian_only:
         rootfs_archive = download(rootfs['url'], BUILD / rootfs['file'])
         with zipfile.ZipFile(god_package, 'w', zipfile.ZIP_DEFLATED) as out:
@@ -277,12 +277,12 @@ def package(debian_only=False):
     debian_manifest = dict(
         id='mod3',
         name='Debian Shell',
-        version='2.1.16',
+        version='2.1.17',
         api=1,
         minApp=74,
         minSdk=35,
         entry='in.otrail.extensions.mod1.DebianShell')
-    debian_package = RELEASES / 'DEBIAN-2.1.16.oTrail0'
+    debian_package = RELEASES / 'DEBIAN-2.1.17.oTrail0'
     with zipfile.ZipFile(debian_package, 'w', zipfile.ZIP_DEFLATED) as out:
         out.write(code / 'classes.dex', 'classes.dex')
         out.writestr('module.json', json.dumps(debian_manifest))
@@ -308,14 +308,14 @@ def package(debian_only=False):
         sha256=sha(god_package),
         sizeBytes=god_package.stat().st_size,
         **verifier,
-        notes='GOD now owns the shared Debian Bookworm ARM64 image. The Debian Shell module supplies the map icon and multi-tab shell manager; GOD keeps its simple shell tab.')
+        notes=            'GOD now owns the shared Debian Trixie ARM64 image. The Debian Shell module supplies the map icon and multi-tab shell manager; GOD keeps its simple shell tab.')
     debian_release = dict(
         debian_manifest,
         url=prefix + debian_package.name,
         sha256=sha(debian_package),
         sizeBytes=debian_package.stat().st_size,
         **verifier,
-        notes='Autocomplete now appends only the missing completion suffix and returns focus to the terminal. Debian Shell depends on the KB module; its keypad is the app-wide keyboard. Requires host 0.4.51 (74), KB 1.0.0, GOD 4.2.0 and module API 1.')
+        notes='Autocomplete now appends only the missing completion suffix and returns focus to the terminal. Debian Shell depends on the KB module; its keypad is the app-wide keyboard. Requires host 0.4.51 (74), KB 1.0.0, GOD 4.3.0 and module API 1.')
 
     versions = [debian_release] + ([] if debian_only else [god_release])
     chains = [] if debian_only else [metadata]
