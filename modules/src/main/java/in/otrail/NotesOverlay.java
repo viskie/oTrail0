@@ -59,7 +59,7 @@ final class NotesOverlay implements Application.ActivityLifecycleCallbacks {
     note.setGravity(Gravity.CENTER);
     note.setIncludeFontPadding(false);
     note.setText("✎");
-    note.setTextSize(22);
+    note.setTextSize(18);
     note.setPadding(0, 0, 0, 0);
     note.setContentDescription("Quick note. Drag to move. Hold to configure visibility.");
     android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
@@ -74,7 +74,7 @@ final class NotesOverlay implements Application.ActivityLifecycleCallbacks {
       settings(a);
       return true;
     });
-    int size = Math.round(44 * a.getResources().getDisplayMetrics().density);
+    int size = Math.round(35 * a.getResources().getDisplayMetrics().density);
     FrameLayout.LayoutParams params = position(a, decor, size);
     decor.addView(note, params);
     installDrag(a, decor, note, params, size);

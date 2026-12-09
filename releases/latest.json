@@ -1,8 +1,8 @@
 {
-  "versionCode": 83,
-  "versionName": "0.5.9",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.9-debug.apk",
-  "sha256": "793fd74cadc62a52dbea2143e9a154119ba9f21d6ec1b778d69174b95e50ae5c",
-  "sizeBytes": 42509705,
-  "notes": "The workspace reserves space above oTraiL KB and temporarily expands the pane being edited. Back dismisses the keyboard and restores the previous divider positions."
+  "versionCode": 84,
+  "versionName": "0.5.10",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.10-debug.apk",
+  "sha256": "b35972acf31f5dfe850f9243e7b6b73b6ed8a6dd4db2b1e62414fa74cebd8d03",
+  "sizeBytes": 42613995,
+  "notes": "Back icon on module screens now matches the floating notes pencil: cyan oval with border; both icons 20% smaller."
 }
