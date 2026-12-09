@@ -56,6 +56,7 @@ public final class PhoneModule implements ModuleV1 {
   private TextView numberView, status;
   private LinearLayout contactsList, recentsList;
   private EditText search;
+  private in.otrail.DialCallPanel liveCalls;
   private Button dialTab, contactsTab, recentsTab;
   private String tab = "dial";
   private String number = "";
@@ -222,23 +223,22 @@ public final class PhoneModule implements ModuleV1 {
     for (int row = 0; row < 4; row++) {
       LinearLayout rowLayout = new LinearLayout(activity);
       rowLayout.setOrientation(LinearLayout.HORIZONTAL);
+      rowLayout.setBaselineAligned(false);
       for (int col = 0; col < 3; col++) {
         Button keyButton = key(keys[row * 3 + col][0], keys[row * 3 + col][1]);
         keyButton.setGravity(Gravity.CENTER);
-        rowLayout.addView(keyButton, new LinearLayout.LayoutParams(0, dp(56), 1f));
+        rowLayout.addView(keyButton, new LinearLayout.LayoutParams(0, dp(48), 1f));
       }
       pad.addView(rowLayout, new LinearLayout.LayoutParams(-1, -2));
     }
-    screen.addView(pad, new LinearLayout.LayoutParams(-1, 0, 1f));
-
-    LinearLayout callControls = new LinearLayout(activity);
-    callControls.setOrientation(LinearLayout.HORIZONTAL);
-    callControls.setPadding(0, dp(4), 0, 0);
-    callControls.addView(chip("Ongoing call controls", () -> {
-      Intent controls = new Intent().setClassName(activity, "in.otrail.CallScreen");
-      activity.startActivity(controls);
-    }), weight(1));
-    screen.addView(callControls, new LinearLayout.LayoutParams(-1, dp(46)));
+    ScrollView details = new ScrollView(activity);
+    LinearLayout content = new LinearLayout(activity);
+    content.setOrientation(LinearLayout.VERTICAL);
+    content.addView(pad);
+    liveCalls = new in.otrail.DialCallPanel(activity);
+    content.addView(liveCalls);
+    details.addView(content);
+    screen.addView(details,new LinearLayout.LayoutParams(-1,0,1));
 
     LinearLayout actions = new LinearLayout(activity);
     actions.setPadding(0, dp(3), 0, 0);
@@ -609,7 +609,7 @@ public final class PhoneModule implements ModuleV1 {
     button.setMinWidth(0);
     button.setMinimumWidth(0);
     button.setBackground(panel(SURFACE, BORDER, 9));
-    button.setOnClickListener(view -> append(digit));
+    button.setOnClickListener(view -> {if (!liveCalls.tone(digit.charAt(0))) append(digit);});
     return button;
   }
 

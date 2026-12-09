@@ -20,7 +20,7 @@ public final class TrailCallService extends InCallService {
     calls.add(call);
     call.registerCallback(callback);
     update();
-    if (call.getState() != Call.STATE_RINGING)
+    if (call.getState() != Call.STATE_RINGING && !DialCallPanel.visible())
       startActivity(new Intent(this, CallScreen.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
   }
 
@@ -31,7 +31,7 @@ public final class TrailCallService extends InCallService {
     super.onCallRemoved(call);
   }
 
-  @Override public void onCallAudioStateChanged(CallAudioState state) { CallScreen.refresh(); }
+  @Override public void onCallAudioStateChanged(CallAudioState state) { CallScreen.refresh(); DialCallPanel.refresh(); }
 
   static String number(Call call) {
     android.net.Uri handle = call.getDetails().getHandle();
@@ -39,6 +39,7 @@ public final class TrailCallService extends InCallService {
   }
 
   private void update() {
+    DialCallPanel.refresh();
     CallScreen.refresh();
     NotificationManager manager = getSystemService(NotificationManager.class);
     if (calls.isEmpty()) { manager.cancel(7160); return; }

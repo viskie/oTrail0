@@ -1,8 +1,8 @@
 {
-  "versionCode": 81,
-  "versionName": "0.5.7",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.7-debug.apk",
-  "sha256": "cd98111a70a20456210615a6fef1a1f0d9d4ce132bc1f9efda58cc6548f209a6",
-  "sizeBytes": 42601707,
-  "notes": "KB keyboard now anchors at the bottom of the screen instead of inline; app content shrinks to make room."
+  "versionCode": 82,
+  "versionName": "0.5.8",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.8-debug.apk",
+  "sha256": "18846a1b8bfa9bcd0996191ece6f3b699a6ff93bd211f08643d2158b39075174",
+  "sizeBytes": 43404504,
+  "notes": "App-owned editor windows use active oTraiL KB. PHONE 1.2.0 combines the dial pad, call duration, touch tones and Telecom controls."
 }

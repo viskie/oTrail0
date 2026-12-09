@@ -1,5 +1,9 @@
 # Installable builds
 
+## 0.5.8
+
+App-owned editor windows use active oTraiL KB. PHONE 1.2.0 combines the dial pad, call duration, touch tones and Telecom controls.
+
 ## 0.5.5
 
 Installed modules use the settings gradient and open by tapping their row. Module dialogs share the navigation search background, including custom popups in TP 1.3.2 and Reports 1.0.2.

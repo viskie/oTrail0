@@ -9,7 +9,20 @@ public final class CallScreen extends Activity {
   private static CallScreen visible;
   static void refresh() { if (visible != null) visible.render(); }
   @Override public void onCreate(Bundle b) { super.onCreate(b); }
-  @Override protected void onStart() { super.onStart(); visible = this; render(); }
+  @Override protected void onStart() { super.onStart();
+    if (!getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()) {
+      ModuleStore store=new ModuleStore(this);
+      String active=store.active("mod9");
+      try {
+        for(SignedModuleCatalog.Release release:store.catalog(false)){
+          if("mod9".equals(release.id()) && active.equals(release.version()) && release.minApp()>=82 && store.installed(release)){
+            startActivity(new android.content.Intent(this,ModuleActivity.class).putExtra("id","mod9"));
+            finish();return;
+          }
+        }
+      }catch(Exception error){android.util.Log.w("oTraiL-Phone","Using Telecom call controls",error);}
+    }
+    visible = this; render(); }
   @Override protected void onStop() { if (visible == this) visible = null; super.onStop(); }
 
   private void button(LinearLayout row, String label, Runnable action) {
