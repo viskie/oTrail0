@@ -20,6 +20,38 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
   private String[] ids;
   private float[] weights;
   private int focused;
+  private float[] typingWeights;
+  private Runnable dismissKeyboard;
+  private int keyboardHeight;
+  private int bottomInset;
+
+  void showKeyboardFor(View editor, Runnable dismiss) {
+    for (View current=editor; current!=null; ) {
+      int index=panes.indexOf(current);
+      if(index>=0){
+        dismissKeyboard=dismiss;
+        typingWeights=PaneSizes.typingShares(weights,index);
+        focus(index);
+        layoutPanes();
+        return;
+      }
+      current=current.getParent() instanceof View parent ? parent : null;
+    }
+  }
+  void keyboardHeight(int height) {
+    keyboardHeight=height;
+    LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)strip.getLayoutParams();
+    int margin=Math.max(0,height-bottomInset);
+    if(lp.bottomMargin!=margin){lp.bottomMargin=margin;strip.setLayoutParams(lp);}
+  }
+  void keyboardHidden() {
+    dismissKeyboard=null;
+    typingWeights=null;
+    keyboardHeight(0);
+    layoutPanes();
+  }
+  private float[] currentShares(){return typingWeights==null?weights:typingWeights;}
+
   private String noteFile, noteContext;
   public ModuleWorkspaceActivity() { super(false); } // All visible children receive resume/pause.
 
@@ -40,10 +72,12 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
     strip = new LinearLayout(this);
     LinearLayout workspace = new LinearLayout(this);
     workspace.setOrientation(LinearLayout.VERTICAL);
+    workspace.setFocusableInTouchMode(true);
     workspace.addView(strip, new LinearLayout.LayoutParams(-1, 0, 1));
     workspace.setOnApplyWindowInsetsListener((view, insets) -> {
       android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.systemBars()
           | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+      bottomInset=edges.bottom;keyboardHeight(keyboardHeight);
       view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
       return WindowInsets.CONSUMED;
     });
@@ -56,7 +90,7 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
       heading.setSingleLine(); heading.setText(names[i]); heading.setPadding(dp(8),0,0,0);
       heading.setGravity(Gravity.CENTER_VERTICAL);
       final int index = i;
-      heading.setOnClickListener(v -> focus(index));
+      heading.setOnClickListener(v -> {if(dismissKeyboard!=null)dismissKeyboard.run();focus(panes.indexOf(pane));});
       LinearLayout caption = new LinearLayout(this);
       if(i==0){
         Button exit = new Button(this);
@@ -64,11 +98,11 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
         exit.setContentDescription("Return to modules"); exit.setOnClickListener(v->finish());
         caption.addView(exit,new LinearLayout.LayoutParams(dp(40),-1));
       }
-      heading.setOnLongClickListener(v->{java.util.Arrays.fill(weights,1f);layoutPanes();return true;});
+      heading.setOnLongClickListener(v->{java.util.Arrays.fill(currentShares(),1f);layoutPanes();return true;});
       Button close = new Button(this);
       close.setText("×"); close.setPadding(0,0,0,0);
       close.setContentDescription("Close section " + names[i]);
-      close.setOnClickListener(v -> closePane(index));
+      close.setOnClickListener(v -> closePane(panes.indexOf(pane)));
       caption.addView(close,new LinearLayout.LayoutParams(dp(40),-1));
       caption.addView(heading,new LinearLayout.LayoutParams(0,-1,1));
       pane.addView(caption, new LinearLayout.LayoutParams(-1,dp(32)));
@@ -97,6 +131,7 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
 
   private void closePane(int index) {
     if (panes.size() <= 2) { android.widget.Toast.makeText(this,"Keep at least two sections",android.widget.Toast.LENGTH_SHORT).show(); return; }
+    if(dismissKeyboard!=null)dismissKeyboard.run();
     int handleIndex = index < handles.size() ? index : index - 1;
     if (handleIndex >= 0 && handleIndex < handles.size()) {
       View handle = handles.remove(handleIndex);
@@ -124,7 +159,7 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
     boolean h = horizontal();
     strip.setOrientation(h ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
     for (int i=0;i<panes.size();i++)
-      panes.get(i).setLayoutParams(new LinearLayout.LayoutParams(h?0:-1,h?-1:0,weights[i]));
+      panes.get(i).setLayoutParams(new LinearLayout.LayoutParams(h?0:-1,h?-1:0,currentShares()[i]));
     for (View handle:handles)
       handle.setLayoutParams(new LinearLayout.LayoutParams(h?dp(12):-1,h?-1:dp(12)));
   }
@@ -171,6 +206,7 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
     Divider(int index){this.index=index;}
     @Override public boolean onTouch(View view,MotionEvent e) {
       float pos=horizontal()?e.getRawX():e.getRawY();
+      float[] weights=currentShares();
       switch(e.getActionMasked()){
         case MotionEvent.ACTION_DOWN:
           for(int i=0;i<panes.size();i++)
@@ -205,6 +241,7 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
     return super.dispatchKeyEvent(event);
   }
   @Override public void onBackPressed(){ if(extensionsSwipe.dismiss())return;
+    if(dismissKeyboard!=null){dismissKeyboard.run();return;}
     Activity child=getLocalActivityManager().getActivity(ids[focused]);
     if(child instanceof ModuleActivity && ((ModuleActivity)child).consumeModuleBack())return;
     finish();

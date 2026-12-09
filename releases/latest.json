@@ -1,8 +1,8 @@
 {
-  "versionCode": 82,
-  "versionName": "0.5.8",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.8-debug.apk",
-  "sha256": "18846a1b8bfa9bcd0996191ece6f3b699a6ff93bd211f08643d2158b39075174",
-  "sizeBytes": 43404504,
-  "notes": "App-owned editor windows use active oTraiL KB. PHONE 1.2.0 combines the dial pad, call duration, touch tones and Telecom controls."
+  "versionCode": 83,
+  "versionName": "0.5.9",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.9-debug.apk",
+  "sha256": "793fd74cadc62a52dbea2143e9a154119ba9f21d6ec1b778d69174b95e50ae5c",
+  "sizeBytes": 42509705,
+  "notes": "The workspace reserves space above oTraiL KB and temporarily expands the pane being edited. Back dismisses the keyboard and restores the previous divider positions."
 }

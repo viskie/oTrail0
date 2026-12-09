@@ -1,5 +1,9 @@
 # Installable builds
 
+## 0.5.9
+
+The workspace reserves space above oTraiL KB and temporarily expands the pane being edited. Back dismisses the keyboard and restores the previous divider positions.
+
 ## 0.5.8
 
 App-owned editor windows use active oTraiL KB. PHONE 1.2.0 combines the dial pad, call duration, touch tones and Telecom controls.

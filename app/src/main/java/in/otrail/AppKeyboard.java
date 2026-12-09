@@ -43,6 +43,7 @@ final class AppKeyboard implements Application.ActivityLifecycleCallbacks {
   private static final class Dock implements KeyboardV1.Target {
     final FrameLayout root,content;
     View editor,keys,body;
+    ModuleWorkspaceActivity workspace;
     String version="";
     int padding;
     boolean pending;
@@ -85,6 +86,15 @@ final class AppKeyboard implements Application.ActivityLifecycleCallbacks {
         if(keys instanceof android.view.ViewGroup group)group.setDescendantFocusability(android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         body=content.getChildAt(0);
         if(body!=null)padding=body.getPaddingBottom();
+        if(body!=null && body.getContext() instanceof ModuleWorkspaceActivity owner
+            && owner.getWindow().getDecorView()==root){
+          workspace=owner;
+          owner.showKeyboardFor(target,()->{
+            View workspaceRoot=body;
+            hide();
+            workspaceRoot.requestFocus();
+          });
+        }
         content.addView(keys,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
         keys.removeOnLayoutChangeListener(resize);
         keys.addOnLayoutChangeListener(resize);
@@ -92,12 +102,14 @@ final class AppKeyboard implements Application.ActivityLifecycleCallbacks {
       }catch(Exception | LinkageError e){android.util.Log.w("oTraiL-KB","Cannot open active keyboard",e);}
     }
     private final View.OnLayoutChangeListener resize=(v,l,t,r,b,ol,ot,or,ob)->{
+          if(v==keys && workspace!=null){workspace.keyboardHeight(b-t);return;}
           if(v==keys && body!=null && body.getPaddingBottom()!=padding+b-t)
             body.setPadding(body.getPaddingLeft(),body.getPaddingTop(),body.getPaddingRight(),padding+b-t);
         };
     void hide(){
       editor=null;
       if(keys!=null && keys.getParent()==content)content.removeView(keys);
+      if(workspace!=null){workspace.keyboardHidden();workspace=null;body=null;}
       if(body!=null){body.setPadding(body.getPaddingLeft(),body.getPaddingTop(),body.getPaddingRight(),padding);body=null;}
     }
     public void text(String value){
