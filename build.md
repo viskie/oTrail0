@@ -113,3 +113,4 @@ stock IME when a field still has `showSoftInputOnFocus` enabled; fields using `a
 Keep all signing material outside the repository. Do not commit keys, passwords, keystores or
 generated signing intermediates.
 EOF
+For the ARM64 native bridge and preview catalogue, follow the [Device Shell build guide](docs/device-shell.md).

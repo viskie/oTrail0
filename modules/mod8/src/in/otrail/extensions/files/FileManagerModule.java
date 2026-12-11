@@ -27,6 +27,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import in.otrail.modules.ModuleV1;
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -129,6 +130,12 @@ public final class FileManagerModule implements ModuleV1 {
     header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
     header.addView(chip("↑ UP", this::goUp), new LinearLayout.LayoutParams(dp(58), dp(30)));
     root.addView(header);
+    if("terminal".equals(pickMode)){
+      root.addView(chip("Use current folder",()->{
+        if(current==null || rootKey.startsWith("sftp-")){setStatus("Choose a local folder or import a remote file",RED);return;}
+        pick(Uri.fromFile(current),true);
+      }));
+    }
     if("save".equals(pickMode)){
       LinearLayout filename=new LinearLayout(activity);
       saveName=field("");saveName.setSingleLine(true);
@@ -791,6 +798,10 @@ public final class FileManagerModule implements ModuleV1 {
     }
   }
   private void pick(Uri uri,boolean exists){
+    if("terminal".equals(pickMode) && !"file".equals(uri.getScheme())){
+      new AlertDialog.Builder(activity).setMessage("Import a private copy into the shell workspace?")
+        .setNegativeButton("Cancel",null).setPositiveButton("Import",(dialog,w)->importForShell(uri)).show();return;
+    }
     Runnable finish=()->{
       activity.setResult(Activity.RESULT_OK,new Intent().putExtra("tpFile",uri.toString()));
       activity.finish();
@@ -799,6 +810,29 @@ public final class FileManagerModule implements ModuleV1 {
         .setNegativeButton("Cancel",null).setPositiveButton("Replace",(d,w)->finish.run()).show();
     else finish.run();
   }
+  private void importForShell(Uri uri){
+    final Activity owner=activity;
+    remoteWorker.execute(()->{
+      File imported=null;
+      try{
+        File dir=new File(host.moduleDirectory("mod3"),"imports");
+        if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Cannot create shell imports folder");
+        String leaf=String.valueOf(uri.getLastPathSegment()).replaceAll("[^a-zA-Z0-9._-]","_");
+        imported=File.createTempFile("import-","-"+leaf.substring(0,Math.min(80,leaf.length())),dir);
+        final int limit=16*1024*1024;
+        if(EditorStorage.remote(uri))java.nio.file.Files.write(imported.toPath(),EditorStorage.read(owner,uri,limit));
+        else try(java.io.InputStream in=owner.getContentResolver().openInputStream(uri);
+                 java.io.OutputStream out=new java.io.FileOutputStream(imported)){
+          if(in==null)throw new IOException("URI unavailable");
+          byte[] buf=new byte[16384];int n,total=0;
+          while((n=in.read(buf))!=-1){if(n>limit-total)throw new IOException("Import exceeds 16 MiB");out.write(buf,0,n);total+=n;}
+        }
+        final File ready=imported;
+        main.post(()->{if(activity==owner && !owner.isFinishing())pick(Uri.fromFile(ready),true);else ready.delete();});
+      }catch(Exception e){if(imported!=null)imported.delete();main.post(()->{if(activity==owner)setStatus(e.toString(),RED);});}
+    });
+  }
+
   private static boolean isPdf(File file) {
     return file.isFile() && file.getName().toLowerCase(Locale.US).endsWith(".pdf");
   }
@@ -807,6 +841,14 @@ public final class FileManagerModule implements ModuleV1 {
     List<String> labels = new ArrayList<>();
     List<Runnable> actions = new ArrayList<>();
     if (file.isDirectory()) {
+      labels.add("Open terminal here");
+      actions.add(()->{
+        try{
+          if(host.moduleVersion("mod3").isEmpty())throw new IOException("Activate the shell manager");
+          activity.startActivity(new Intent().setClassName(activity,"in.otrail.ModuleActivity")
+            .putExtra("id","mod3").putExtra("deviceCwd",file.getCanonicalPath()));
+        }catch(Exception e){setStatus(e.toString(),RED);}
+      });
       labels.add("Open folder");
       actions.add(() -> open(file));
     } else if (isPdf(file)) {

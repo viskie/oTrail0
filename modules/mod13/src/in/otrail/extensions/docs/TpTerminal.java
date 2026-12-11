@@ -48,6 +48,7 @@ final class TpTerminal extends LinearLayout {
       web.loadData(Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP),"text/html","base64");
     }catch(Exception e){status.setText("Terminal unavailable · "+e.getMessage());}
   }
+  void type(String text){queue(text.getBytes(java.nio.charset.StandardCharsets.UTF_8),0,0);}
   void setFont(int size){font=size;web.evaluateJavascript("configure(("+size+"/window.devicePixelRatio),'monospace',0,'{}',4.5)",null);}
   private void connect(ModuleV1.Host host){
     try(LocalSocket client=TpPty.attach(getContext().getApplicationContext(),host.privateDirectory(),host.moduleDirectory("mod1"))){

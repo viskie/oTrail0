@@ -1,8 +1,8 @@
 {
-  "versionCode": 84,
-  "versionName": "0.5.10",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.10-debug.apk",
-  "sha256": "b35972acf31f5dfe850f9243e7b6b73b6ed8a6dd4db2b1e62414fa74cebd8d03",
-  "sizeBytes": 42613995,
-  "notes": "Back icon on module screens now matches the floating notes pencil: cyan oval with border; both icons 20% smaller."
+  "versionCode": 85,
+  "versionName": "0.5.11-rc.1",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/refs/tags/v0.5.11-rc.1/releases/oTraiL-0.5.11-rc.1-debug.apk",
+  "sha256": "585d03379f3bc156ce244558ae597bb700dacf113245f7aebd8118d981f7d7f8",
+  "sizeBytes": 44415667,
+  "notes": "Device Shell preview, TP floating landscape keyboard and Debian /mnt folders. Stock ARM64 phone validation pending."
 }

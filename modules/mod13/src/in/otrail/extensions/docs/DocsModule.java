@@ -167,9 +167,80 @@ public final class DocsModule implements ModuleV1 {
     shellLayout.setOrientation(LinearLayout.HORIZONTAL);
     shellLayout.addView(window,new LinearLayout.LayoutParams(0,-1,1f));
     updatePane();
-    return shellLayout;
+    FrameLayout frame = new FrameLayout(activity);
+    frame.addView(shellLayout);
+    overlay = frame;
+    updateKeyboard();
+    return frame;
   }
 
+  private FrameLayout overlay;
+  private LinearLayout floatingKeys;
+  private boolean keyboardUnavailable;
+  private void updateKeyboard() {
+    if (overlay == null) return;
+    boolean show = landscape() && prefs().getBoolean("floatingKeys",false);
+    if (!show && floatingKeys != null) {
+      overlay.removeView(floatingKeys);
+      floatingKeys = null;
+    }
+    if (!show || floatingKeys != null || keyboardUnavailable) return;
+    try {
+      View keys = host.keyboard(activity, new in.otrail.modules.KeyboardV1.Target() {
+        public void text(String value) {
+          View focus = overlay.findFocus();
+          if (focus instanceof EditText) {
+            android.view.inputmethod.InputConnection ic = focus.onCreateInputConnection(new android.view.inputmethod.EditorInfo());
+            if (ic != null) ic.commitText(value,1);
+          } else if (terminal != null && terminal.hasFocus()) terminal.type(value);
+        }
+        public void key(int code,int meta) {
+          View focus = overlay.findFocus();
+          if (focus == null) return;
+          long now = android.os.SystemClock.uptimeMillis();
+          for(int action : new int[]{0,1}) focus.dispatchKeyEvent(new android.view.KeyEvent(now,now,action,code,0,meta));
+        }
+      });
+      if(keys == null) throw new IllegalStateException("Activate the KB module");
+      LinearLayout panel = new LinearLayout(activity);
+      panel.setOrientation(LinearLayout.VERTICAL);
+      panel.setBackgroundColor(SURFACE);
+      panel.setDescendantFocusability(android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+      TextView handle = label("Move keyboard",12,CYAN);
+      handle.setGravity(Gravity.CENTER);
+      panel.addView(handle,-1,dp(28));
+      panel.addView(keys,-1,-2);
+      floatingKeys = panel;
+      overlay.addView(panel,new FrameLayout.LayoutParams(dp(390),-2));
+      overlay.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+        public void onLayoutChange(View v,int l,int t,int r,int b,int ol,int ot,int or,int ob) {
+          if(floatingKeys != panel){v.removeOnLayoutChangeListener(this);return;}
+          int width = Math.min(dp(390),r-l);
+          if(panel.getLayoutParams().width!=width){panel.getLayoutParams().width=width; panel.requestLayout();}
+          panel.post(() -> placeKeyboard(panel,prefs().getFloat("kbX",1),prefs().getFloat("kbY",1)));
+        }
+      });
+      handle.setOnTouchListener(new View.OnTouchListener() {
+        float dx,dy;
+        public boolean onTouch(View view,android.view.MotionEvent e) {
+          if(e.getActionMasked()==0){dx=e.getRawX()-panel.getX();dy=e.getRawY()-panel.getY();return true;}
+          float x=(e.getRawX()-dx)/Math.max(1,overlay.getWidth()-panel.getWidth());
+          float y=(e.getRawY()-dy)/Math.max(1,overlay.getHeight()-panel.getHeight());
+          if(e.getActionMasked()==2 || e.getActionMasked()==1) placeKeyboard(panel,x,y);
+          if(e.getActionMasked()==1) prefs().edit().putFloat("kbX",Math.max(0,Math.min(1,x))).putFloat("kbY",Math.max(0,Math.min(1,y))).apply();
+          return true;
+        }
+      });
+    } catch(Exception e) {
+      keyboardUnavailable = true;
+      android.widget.Toast.makeText(activity,"Floating keyboard unavailable · activate KB",0).show();
+    }
+  }
+  private void placeKeyboard(View panel,float x,float y) {
+    if(panel.getParent()!=overlay)return;
+    panel.setX(Math.max(0,overlay.getWidth()-panel.getWidth())*Math.max(0,Math.min(1,x)));
+    panel.setY(Math.max(0,overlay.getHeight()-panel.getHeight())*Math.max(0,Math.min(1,y)));
+  }
   private LinearLayout shellLayout;
   private TpTerminal terminal;
   private boolean landscape(){
@@ -195,6 +266,7 @@ public final class DocsModule implements ModuleV1 {
       terminal.setFont(terminalPixels());
     }else window.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1));
     editorAppearance();
+    updateKeyboard();
   }
   private void editorAppearance(){
     if(input==null)return;
@@ -265,6 +337,11 @@ public final class DocsModule implements ModuleV1 {
     java.util.List<Integer> spacing = java.util.Arrays.asList(100,115,130,150);
     android.widget.Spinner leading = selector(form,"Line spacing",new String[]{"100%","115%","130%","150%"},
         spacing.indexOf(prefs().getInt("leading",100)));
+    android.widget.Switch keyboard = new android.widget.Switch(activity);
+    keyboard.setText("Floating keyboard in landscape");
+    keyboard.setTextColor(TEXT);
+    keyboard.setChecked(prefs().getBoolean("floatingKeys",false));
+    form.addView(keyboard);
     TextView section=label("LANDSCAPE TERMINAL",11,ACCENT);
     section.setPadding(0,dp(12),0,0);form.addView(section);
     android.widget.Switch enabled = new android.widget.Switch(activity);
@@ -285,7 +362,8 @@ public final class DocsModule implements ModuleV1 {
     scroll.setPadding(dp(16),dp(8),dp(16),0);
     new AlertDialog.Builder(activity).setTitle("TP settings").setView(scroll)
         .setNegativeButton("Cancel",null).setPositiveButton("Apply",(dialog,which)->{
-          prefs().edit().putString("editorFamily",families[family.getSelectedItemPosition()])
+          keyboardUnavailable=false;
+          prefs().edit().putBoolean("floatingKeys",keyboard.isChecked()).putString("editorFamily",families[family.getSelectedItemPosition()])
               .putInt("editorPx",size.getSelectedItemPosition()+5)
               .putInt("leading",spacing.get(leading.getSelectedItemPosition()))
               .putBoolean("ttyEnabled",enabled.isChecked()).putInt("ttyWidth",widths.get(width.getSelectedItemPosition()))

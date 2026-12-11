@@ -4,7 +4,7 @@ Debian Shell is the map launcher and shell-manager UI. It does **not** carry the
 
 ## Shared image
 
-The verified Debian Trixie ARM64 root filesystem is packaged with **GOD 4.3.0 (`mod1`)**. Install and activate GOD first. Debian Shell starts GOD's `shellSetup` task once, and both GOD's simple Shell tab and this module launch the same private image at:
+The verified Debian Trixie ARM64 root filesystem is packaged with **GOD 4.3.0 (`mod1`)**. Install and activate GOD for Debian Bash. Android Device Shell can run independently. Debian Shell starts GOD's `shellSetup` task once, and both GOD's simple Shell tab and this module launch the same private image at:
 
 `files/modules/data/mod1/debian/rootfs`
 
@@ -15,9 +15,9 @@ If GOD is missing, Debian Shell explains what to install instead of downloading 
 - The map icon appears only while this module is active.
 - Long-press the map icon for the compact in-app shell; long-press again or press Back to release it.
 - Open the module for the full manager.
-- `+ TAB` starts another live PTY. Every tab keeps its own process, output, scroll position and command history.
+- `+ TAB` offers Debian Bash and Android Device Shell. Every tab keeps its own process, output, scroll position and command history.
 - Tap a tab to switch. Long-press a tab to close it.
-- `HIST` lists the shared command history; selecting an entry inserts it at the shell cursor without submitting it, so it can be edited first. Every command typed in any tab is recorded, and the history survives tab closes, HALT, REPAIR and app restarts.
+- `HIST` lists the current tab’s command history; selecting an entry inserts it at the shell cursor without submitting it, so it can be edited first. Every command typed in any tab is recorded, and the history survives tab closes, HALT, REPAIR and app restarts.
 - A **suggestion strip above the ESC row** filters the current partial word as you type. Suggestions come from words and commands previously typed in the shell, learned next-word pairs, a built-in English/shell word list and an optional `dictionary.txt` in the module data directory. Tap a suggestion to complete the word (or insert the next word after a space) without submitting the line. Nothing leaves the phone.
 - Keys fire on finger-down rather than on release, Backspace auto-repeats while held, and keypad haptics are on by default; all can be turned off under **TEXT**. The keypad rows are 11% taller than 2.1.5, and the terminal re-fits the remaining space above the keypad whenever the rows are shown, hidden or the view resizes.
 - The clipboard row collapses to the height of its text when shown, saving vertical space for the terminal.

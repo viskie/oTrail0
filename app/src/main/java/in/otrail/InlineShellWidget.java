@@ -278,7 +278,7 @@ final class InlineShellWidget extends LinearLayout {
         command.add("-qfec");
         command.add("/usr/bin/bash --noprofile --norc -i");
         command.add("/dev/null");
-        ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
+        ProcessBuilder builder = in.otrail.modules.DebianMounts.launch(activity,command).redirectErrorStream(true);
         builder.environment().put("HOME", "/root");
         builder.environment().put("SHELL", "/usr/bin/bash");
         builder.environment().put("TERM", "xterm-256color");
