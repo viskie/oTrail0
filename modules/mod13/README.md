@@ -133,3 +133,5 @@ module uses only Android framework classes and its own OOXML/highlighter code.
 ## Landscape workspace
 
 CFG on the home screen and the editor menu control typeface, font size, line spacing, terminal font, visibility and width. The terminal takes 28% on the left by default. Tap either pane to direct hardware or Bluetooth keyboard input. A prepared GOD Debian root filesystem is required. TP reconnects to its own PTY while the Android module process lives. Force-stop or reboot ends that session.
+
+Landscape keyboard and terminal mount options are documented in [Device Shell](../../docs/device-shell.md).

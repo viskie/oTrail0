@@ -1,0 +1,17 @@
+# One request channel per interactive shell. Never poll or consume PTY input.
+if [ -n "${OTRAIL_COMMANDS:-}" ]; then . "$OTRAIL_COMMANDS/rc"; fi
+_otrail_shell_pid=$$
+(
+  exec 9<>"$OTRAIL_CAPSULE/in" || exit 1
+  while IFS= read -r request <&9; do
+    case "$request" in stop) break;; run) ;; *) continue;; esac
+    (
+      exec 9>&-
+      ulimit -f 64
+      cd "$(readlink "/proc/$_otrail_shell_pid/cwd")" || exit 72
+      "$OTRAIL_TIMEOUT" -k 1 20 "$SHELL" "$OTRAIL_CAPSULE/script"
+    ) </dev/null >"$OTRAIL_CAPSULE/output" 2>&1
+    printf '%d\n' "$?" >"$OTRAIL_CAPSULE/exit.tmp"
+    mv "$OTRAIL_CAPSULE/exit.tmp" "$OTRAIL_CAPSULE/exit"
+  done
+) </dev/null >/dev/null 2>&1 &

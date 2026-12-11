@@ -9,6 +9,7 @@ import org.json.*;
 /** Signed catalog is the trust root for every downloadable executable version. */
 public final class SignedModuleCatalog {
   public static final String PREFIX="https://raw.githubusercontent.com/viskie/oTrail0/main/modules/releases/";
+  public static final String PREVIEW="https://raw.githubusercontent.com/viskie/oTrail0/refs/tags/v0.5.11-rc.1/modules/releases/";
   public record Release(String id,String name,String version,int api,int minApp,int minSdk,String entry,String url,String sha256,long size,String notes,String installSalt,String installHash) {}
   public static JSONObject verified(String envelope,String publicKey) throws Exception {
     if(envelope.length()>1_000_000)throw new SecurityException("Catalog too large");
@@ -29,7 +30,7 @@ public final class SignedModuleCatalog {
       JSONObject v=versions.getJSONObject(i);String id=v.getString("id"),version=v.getString("version"),url=v.getString("url"),sha=v.getString("sha256"),entry=v.getString("entry");
       URI uri=new URI(url);long size=v.getLong("sizeBytes");
       if(!id.matches("[a-z][a-z0-9-]{0,63}")||!version.matches("[0-9]+\\.[0-9]+\\.[0-9]+")||!seen.add(id+"/"+version)
-          ||!url.startsWith(PREFIX)||url.contains("..")||!url.endsWith(".oTrail0")||uri.getQuery()!=null||uri.getFragment()!=null
+          ||(!url.startsWith(PREFIX)&&!url.startsWith(PREVIEW))||url.contains("..")||!url.endsWith(".oTrail0")||uri.getQuery()!=null||uri.getFragment()!=null
           ||!sha.matches("[a-f0-9]{64}")||size<100||size>240_000_000||!entry.matches("in\\.otrail\\.extensions\\.[A-Za-z0-9_.]+"))throw new SecurityException("Invalid module version");
       if(v.has("installHash")&&(Base64.getDecoder().decode(v.getString("installSalt")).length<16||Base64.getDecoder().decode(v.getString("installHash")).length!=32))throw new SecurityException("Invalid password verifier");
       out.add(new Release(id,v.getString("name"),version,v.getInt("api"),v.getInt("minApp"),v.optInt("minSdk",30),entry,url,sha,size,v.optString("notes",""),v.optString("installSalt",""),v.optString("installHash","")));

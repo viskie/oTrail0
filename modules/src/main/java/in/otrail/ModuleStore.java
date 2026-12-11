@@ -18,7 +18,7 @@ final class ModuleStore {
   List<SignedModuleCatalog.Release> catalog(boolean refresh) throws Exception {
     File cache=new File(context.getFilesDir(),"modules/catalog.json");String text;
     if(refresh){
-      text=OnlineRouting.get(SignedModuleCatalog.PREFIX+"catalog.json",1_000_000);
+      text=OnlineRouting.get(SignedModuleCatalog.PREVIEW+"catalog.json",1_000_000);
       List<SignedModuleCatalog.Release> verified=SignedModuleCatalog.parse(text,ModuleTrust.PUBLIC_KEY);
       cache.getParentFile().mkdirs();android.util.AtomicFile atomic=new android.util.AtomicFile(cache);FileOutputStream out=atomic.startWrite();
       try{out.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));atomic.finishWrite(out);}catch(Exception error){atomic.failWrite(out);throw error;}

@@ -521,8 +521,8 @@ public final class MainActivity extends Activity {
     if(store.active("mod3").isBlank()){
       toast("Activate Debian Shell in Extension modules first");ModuleHost.settings(this);return;
     }
-    if(!store.enabled("mod1")){
-      toast("Activate GOD — it now carries the Debian image");ModuleHost.settings(this);return;
+    if(!store.enabled("mod1") && !store.enabled("mod15")){
+      toast("Activate Device Shell for Android or GOD for Debian");ModuleHost.settings(this);return;
     }
     try {
       String version=store.active("mod3");
@@ -1869,6 +1869,7 @@ public final class MainActivity extends Activity {
   @Override
   protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
+    if((request==19051||request==19052) && debianShellModule!=null){debianShellModule.activityResult(request,result,data);return;}
     if(request==HistoricalTrails.PICK){if(result==RESULT_OK&&data!=null)historicalTrails.selected(data);return;}
     if(request==ResonationsWidget.PICK_FILES){if(result==RESULT_OK&&data!=null&&resonations!=null)resonations.selected(data);return;}
     if(request==ResonationsStorage.PICK_FOLDER){if(result==RESULT_OK&&data!=null)ResonationsStorage.selected(this,data);return;}

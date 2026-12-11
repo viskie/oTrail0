@@ -1,0 +1,4 @@
+gpu() { "$OTRAIL_GPU_CLIENT" "$@"; }
+help() { ( . "$OTRAIL_COMMANDS/help.sh" ); }
+# Bash capsules started inside this session inherit the functions.
+if [ -n "${BASH_VERSION:-}" ]; then export -f gpu help; fi

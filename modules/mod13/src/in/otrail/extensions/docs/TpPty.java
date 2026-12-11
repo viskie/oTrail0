@@ -45,7 +45,7 @@ final class TpPty {
       if(new File(path).exists()){cmd.add("-b");cmd.add(path);}
     Collections.addAll(cmd,"-b",data.getCanonicalPath()+":/tp-data","-w","/root","/usr/bin/script","-qfec",
       "tty > /tp-data/"+tty.getName()+"; exec /usr/bin/bash --noprofile --norc -i","/dev/null");
-    ProcessBuilder pb=new ProcessBuilder(cmd).redirectErrorStream(true);
+    ProcessBuilder pb=in.otrail.modules.DebianMounts.launch(app,cmd).redirectErrorStream(true);
     Map<String,String> env=pb.environment();env.put("TERM","xterm-256color");env.put("HOME","/root");
     env.put("LANG","C.UTF-8");env.put("SHELL","/usr/bin/bash");env.put("PATH","/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
     env.put("PROOT_TMP_DIR",app.getCacheDir().getPath());env.put("PROOT_LOADER",new File(lib,"libprootloader.so").getPath());
