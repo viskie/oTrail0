@@ -1,5 +1,9 @@
 # Installable builds
 
+## 0.5.14
+
+The extensions list downloads the catalogue from `main` again. It used a fixed old tag before, so new module versions did not show. This build also carries FILES 1.4.1 and BTKEYBOARD 2.3.1.
+
 ## 0.5.13
 
 FILES 1.4.1 keeps the New folder and Paste actions in SFTP folders and adds a copy option to each SFTP row. Copies work between SFTP folders, from SFTP to local storage, and from local storage to SFTP. BTKEYBOARD 2.3.1 adds a RESET button that clears old typing, modifier and split state and starts a fresh Bluetooth session.

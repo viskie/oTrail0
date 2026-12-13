@@ -9,6 +9,7 @@ import org.json.*;
 /** Signed catalog is the trust root for every downloadable executable version. */
 public final class SignedModuleCatalog {
   public static final String PREFIX="https://raw.githubusercontent.com/viskie/oTrail0/main/modules/releases/";
+  /** Frozen catalogue tag served to hosts that cannot use the live catalogue. */
   public static final String PREVIEW="https://raw.githubusercontent.com/viskie/oTrail0/refs/tags/v0.5.11-rc.1/modules/releases/";
   public record Release(String id,String name,String version,int api,int minApp,int minSdk,String entry,String url,String sha256,long size,String notes,String installSalt,String installHash) {}
   public static JSONObject verified(String envelope,String publicKey) throws Exception {
