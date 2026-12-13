@@ -1,5 +1,9 @@
 # Installable builds
 
+## 0.5.13
+
+FILES 1.4.1 keeps the New folder and Paste actions in SFTP folders and adds a copy option to each SFTP row. Copies work between SFTP folders, from SFTP to local storage, and from local storage to SFTP. BTKEYBOARD 2.3.1 adds a RESET button that clears old typing, modifier and split state and starts a fresh Bluetooth session.
+
 ## 0.5.12
 
 One floating actions button on every module opens Back, Quick note and the extensions panel. BTKEYBOARD 2.3.0 has a faster trackpad and split halves that are 30% smaller and sit at both screen edges. TP 1.4.1 keeps the floating keyboard and stops the bottom keyboard from opening.

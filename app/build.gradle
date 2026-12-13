@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'in.otrail'
     compileSdk { version = release(37) { minorApiLevel = 0 } }
-    defaultConfig { applicationId (project.hasProperty('validationBuild') ? 'in.otrail.validation' : 'in.otrail'); minSdk 30; targetSdk 35; versionCode 86; versionName '0.5.12-rc.1'; testInstrumentationRunner (project.findProperty('testRunner') ?: 'in.otrail.BackupInstrumentation') }
+    defaultConfig { applicationId (project.hasProperty('validationBuild') ? 'in.otrail.validation' : 'in.otrail'); minSdk 30; targetSdk 35; versionCode 87; versionName '0.5.13-rc.1'; testInstrumentationRunner (project.findProperty('testRunner') ?: 'in.otrail.BackupInstrumentation') }
     sourceSets.main.jniLibs.srcDir(layout.buildDirectory.dir('generated/device-shell/jniLibs').get().asFile)
     sourceSets.main.java.srcDir('../modules/src/main/java')
     sourceSets.main.java.srcDir('../modules/api/src/main/java')

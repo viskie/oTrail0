@@ -1,8 +1,8 @@
 {
-  "versionCode": 86,
-  "versionName": "0.5.12-rc.1",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.12-rc.1-debug.apk",
-  "sha256": "540077f7f4c18cf68a7bfef5559d842de88a940718d6c38e41b8470a10ba9425",
-  "sizeBytes": 43527356,
-  "notes": "Single floating actions button (back, quick note, extensions), faster BT trackpad, smaller split keyboard at both edges, TP floating keyboard without the bottom keyboard."
+  "versionCode": 87,
+  "versionName": "0.5.13-rc.1",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.13-rc.1-debug.apk",
+  "sha256": "1cb75b006d70b64a2a447ec2d12430adf4dcf9b1190c928b167223ab3e2b1818",
+  "sizeBytes": 43527360,
+  "notes": "FILES 1.4.1 copies, pastes and creates folders in SFTP tabs, including local to SFTP uploads. BTKEYBOARD 2.3.1 adds a RESET button that clears old UI state and restarts Bluetooth."
 }

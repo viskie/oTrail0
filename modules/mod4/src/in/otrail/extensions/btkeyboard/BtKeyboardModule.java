@@ -95,22 +95,7 @@ public final class BtKeyboardModule implements ModuleV1 {
     predictor = new WordPredictor(host.privateDirectory());
     loadAdaptive();
     activity.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-    controller = new BluetoothHidController(activity, new BluetoothHidController.Listener() {
-      @Override
-      public void onStatus(String message, boolean error) {
-        showStatus(message, error);
-      }
-
-      @Override
-      public void onDevicesChanged() {
-        refreshState();
-      }
-
-      @Override
-      public void onConnectionChanged() {
-        refreshState();
-      }
-    });
+    controller = new BluetoothHidController(activity, controllerListener());
 
     android.widget.FrameLayout container = new android.widget.FrameLayout(activity);
     container.setBackgroundColor(UiConfig.MODULE_BACKGROUND);
@@ -152,6 +137,47 @@ public final class BtKeyboardModule implements ModuleV1 {
     return container;
   }
 
+  private BluetoothHidController.Listener controllerListener() {
+    return new BluetoothHidController.Listener() {
+      @Override
+      public void onStatus(String message, boolean error) {
+        showStatus(message, error);
+      }
+
+      @Override
+      public void onDevicesChanged() {
+        refreshState();
+      }
+
+      @Override
+      public void onConnectionChanged() {
+        refreshState();
+      }
+    };
+  }
+
+  /** Clears objects and typing state left by an earlier screen of this module. */
+  private void resetSession() {
+    stopRepeat();
+    if (controller != null) {
+      try { controller.close(); } catch (RuntimeException ignored) {}
+    }
+    controller = new BluetoothHidController(activity, controllerListener());
+    typedLine.setLength(0);
+    ctrlOn = false; altOn = false; shiftOn = false; capsOn = false;
+    currentLayer = "ABC";
+    refreshModifiers();
+    if (textInput != null) textInput.setText("");
+    if (suggestionRow != null) suggestionRow.removeAllViews();
+    if (suggestionScroll != null) suggestionScroll.setVisibility(View.GONE);
+    prefs().edit().remove("splitX0").remove("splitX1")
+        .remove("splitY0").remove("splitY1").apply();
+    showScanScreen();
+    if (permissionsGranted()) controller.start();
+    refreshState();
+    showStatus("Session reset. Pair or connect a device again.", false);
+  }
+
   private View header() {
     LinearLayout row = new LinearLayout(activity);
     row.setGravity(Gravity.CENTER_VERTICAL);
@@ -162,6 +188,9 @@ public final class BtKeyboardModule implements ModuleV1 {
     hidState = label("HID OFF", 10, UiConfig.MODULE_MUTED);
     hidState.setGravity(Gravity.CENTER);
     row.addView(hidState, new LinearLayout.LayoutParams(dp(82), dp(28)));
+    Button reset = chip("RESET", this::resetSession);
+    reset.setContentDescription("Reset this Bluetooth keyboard session");
+    row.addView(reset, new LinearLayout.LayoutParams(dp(62), dp(28)));
     return row;
   }
 

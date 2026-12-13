@@ -25,6 +25,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import com.jcraft.jsch.ChannelSftp;
 import in.otrail.modules.ModuleV1;
 import java.io.File;
 import java.io.IOException;
@@ -74,6 +75,8 @@ public final class FileManagerModule implements ModuleV1 {
   private final Map<String, File> lastPaths = new HashMap<>();
   private File clipSource;
   private boolean clipMove;
+  private String remoteClipPath,remoteClipName,remoteClipRoot;
+  private boolean remoteClipDirectory;
   private boolean loading;
   private List<File> entries = new ArrayList<>();
   private Button pasteButton, grantButton;
@@ -316,7 +319,8 @@ public final class FileManagerModule implements ModuleV1 {
     resetSearch();
     final int ticket = ++listing;
     final String id = rootKey;
-    actionsRow.setVisibility(View.GONE);
+    actionsRow.setVisibility(View.VISIBLE);
+    grantButton.setVisibility(View.GONE);
     entriesList.removeAllViews();
     pathText.setText(profile.optString("user")+"@"+profile.optString("host")+" · "+path);
     setStatus("Connecting…", MUTED);
@@ -664,7 +668,32 @@ public final class FileManagerModule implements ModuleV1 {
     return entryRow(entry.name,entry.directory,metadata,()->{
       if(entry.directory)listRemote(profile,entry.path);
       else chooseDownload(profile,entry.path,entry.name);
-    },null);
+    },()->remoteActions(profile,entry));
+  }
+
+  private void remoteActions(org.json.JSONObject profile,FolderSearch.Entry entry) {
+    List<String> labels = new ArrayList<>();
+    List<Runnable> actions = new ArrayList<>();
+    if (entry.directory) {
+      labels.add("Open folder");
+      actions.add(() -> listRemote(profile, entry.path));
+    } else {
+      labels.add("Download");
+      actions.add(() -> chooseDownload(profile, entry.path, entry.name));
+    }
+    labels.add("Copy to clipboard");
+    actions.add(() -> setRemoteClipboard(entry));
+    new AlertDialog.Builder(activity)
+        .setTitle(entry.name)
+        .setItems(labels.toArray(new String[0]), (dialog, index) -> {
+          try {
+            actions.get(index).run();
+          } catch (Exception error) {
+            setStatus(String.valueOf(error.getMessage()), RED);
+          }
+        })
+        .setNegativeButton("CANCEL", null)
+        .show();
   }
 
   private void resetSearch(){
@@ -884,16 +913,53 @@ public final class FileManagerModule implements ModuleV1 {
   private void setClipboard(File file, boolean move) {
     clipSource = file;
     clipMove = move;
-    pasteButton.setText(move ? "PASTE (MOVE)" : "PASTE (COPY)");
-    pasteButton.setVisibility(View.VISIBLE);
+    remoteClipPath = null; remoteClipName = null; remoteClipRoot = null; remoteClipDirectory = false;
+    showPasteButton(move ? "PASTE (MOVE)" : "PASTE (COPY)");
     setStatus((move ? "Move " : "Copied ") + file.getName()
         + " · open the destination folder, then PASTE.", CYAN);
   }
 
+  private void setRemoteClipboard(FolderSearch.Entry entry) {
+    remoteClipPath = entry.path;
+    remoteClipName = entry.name;
+    remoteClipRoot = rootKey;
+    remoteClipDirectory = entry.directory;
+    clipSource = null;
+    clipMove = false;
+    showPasteButton("PASTE (COPY)");
+    setStatus("Copied " + entry.name + " · open the destination folder, then PASTE.", CYAN);
+  }
+
+  private void showPasteButton(String text) {
+    pasteButton.setText(text);
+    pasteButton.setVisibility(View.VISIBLE);
+  }
+
+  private void clearClipboard() {
+    clipSource = null;
+    clipMove = false;
+    remoteClipPath = null; remoteClipName = null; remoteClipRoot = null; remoteClipDirectory = false;
+    pasteButton.setVisibility(View.GONE);
+  }
+
+  private org.json.JSONObject remoteTargetProfile() {
+    return rootKey != null && rootKey.startsWith("sftp-") ? remoteProfiles.get(rootKey) : null;
+  }
+
   private void paste() {
+    org.json.JSONObject targetProfile = remoteTargetProfile();
+    if (remoteClipPath != null) {
+      pasteRemote(targetProfile != null);
+      return;
+    }
     File source = clipSource;
+    if (source == null) return;
+    if (targetProfile != null) {
+      uploadToRemote(source, targetProfile);
+      return;
+    }
     File targetDirectory = current;
-    if (source == null || targetDirectory == null) return;
+    if (targetDirectory == null) return;
     String sourcePath = source.getAbsolutePath();
     String targetPath = targetDirectory.getAbsolutePath();
     if (sourcePath.equals(targetPath) || targetPath.startsWith(sourcePath + File.separator)) {
@@ -919,13 +985,156 @@ public final class FileManagerModule implements ModuleV1 {
           setStatus(problem, RED);
           return;
         }
-        clipSource = null;
-        clipMove = false;
-        pasteButton.setVisibility(View.GONE);
+        clearClipboard();
         setStatus("Saved to " + destination.getAbsolutePath(), GREEN);
         open(current);
       });
     }, "files-paste").start();
+  }
+
+  /** Copies an SFTP entry into the open SFTP folder or downloads it to the open local folder. */
+  private void pasteRemote(boolean remoteTarget) {
+    final org.json.JSONObject profile = remoteProfiles.get(remoteClipRoot);
+    final String sourcePath = remoteClipPath, sourceName = remoteClipName;
+    final String targetPath = remoteTarget ? remotePath
+        : (current == null ? null : current.getAbsolutePath());
+    if (profile == null || sourcePath == null || targetPath == null) return;
+    if (remoteTarget && (targetPath.equals(sourcePath) || targetPath.startsWith(sourcePath + "/"))) {
+      setStatus("A folder cannot be copied into itself.", RED);
+      return;
+    }
+    final boolean directory = remoteClipDirectory;
+    setStatus("Copying " + sourceName + "…", CYAN);
+    remoteWorker.execute(() -> {
+      String failure = null;
+      try {
+        RemoteFolders.connect(profile, channel -> {
+          if (remoteTarget) {
+            String destination = uniqueRemote(channel, targetPath, sourceName);
+            copyRemote(channel, sourcePath, destination);
+          } else {
+            copyRemoteToLocal(channel, sourcePath, new File(targetPath));
+          }
+        });
+      } catch (Exception error) {
+        logError(directory ? "remote-folder-copy-failed" : "remote-copy-failed", error);
+        failure = error.getMessage();
+      }
+      final String problem = failure;
+      main.post(() -> {
+        if (activity == null) return;
+        if (problem != null) {
+          setStatus("Copy failed: " + problem, RED);
+          return;
+        }
+        clearClipboard();
+        setStatus("Copied to " + targetPath, GREEN);
+        if (remoteTarget) listRemote(profile, targetPath); else open(current);
+      });
+    });
+  }
+
+  /** Uploads a local file or folder into the open SFTP folder. */
+  private void uploadToRemote(File source, final org.json.JSONObject profile) {
+    final String targetPath = remotePath;
+    if (targetPath == null) return;
+    setStatus("Uploading " + source.getName() + "…", CYAN);
+    remoteWorker.execute(() -> {
+      String failure = null;
+      try {
+        RemoteFolders.connect(profile, channel -> {
+          String destination = uniqueRemote(channel, targetPath, source.getName());
+          copyLocalToRemote(channel, source, destination);
+        });
+      } catch (Exception error) {
+        logError("upload-failed", error);
+        failure = error.getMessage();
+      }
+      final String problem = failure;
+      main.post(() -> {
+        if (activity == null) return;
+        if (problem != null) {
+          setStatus("Upload failed: " + problem, RED);
+          return;
+        }
+        clearClipboard();
+        setStatus("Uploaded to " + targetPath, GREEN);
+        listRemote(profile, targetPath);
+      });
+    });
+  }
+
+  private static String joinRemote(String directory, String name) {
+    return directory.endsWith("/") ? directory + name : directory + "/" + name;
+  }
+
+  private static String uniqueRemote(ChannelSftp channel, String directory, String name) throws Exception {
+    java.util.Set<String> names = new java.util.HashSet<>();
+    for (ChannelSftp.LsEntry entry : channel.ls(RemoteFolders.literal(directory))) names.add(entry.getFilename());
+    if (!names.contains(name)) return joinRemote(directory, name);
+    int dot = name.lastIndexOf('.');
+    String base = dot > 0 ? name.substring(0, dot) : name;
+    String extension = dot > 0 ? name.substring(dot) : "";
+    for (int index = 2; ; index++) {
+      String candidate = base + " (" + index + ")" + extension;
+      if (!names.contains(candidate)) return joinRemote(directory, candidate);
+    }
+  }
+
+  private void copyRemote(ChannelSftp channel, String source, String destination) throws Exception {
+    com.jcraft.jsch.SftpATTRS attrs = channel.stat(RemoteFolders.literal(source));
+    if (attrs.isDir()) {
+      try { channel.mkdir(RemoteFolders.literal(destination)); } catch (Exception ignored) {}
+      for (ChannelSftp.LsEntry child : channel.ls(RemoteFolders.literal(source))) {
+        String name = child.getFilename();
+        if (name.equals(".") || name.equals("..")) continue;
+        copyRemote(channel, joinRemote(source, name), joinRemote(destination, name));
+      }
+      return;
+    }
+    File temp = File.createTempFile("otrail-copy", ".tmp", activity.getCacheDir());
+    try {
+      try (java.io.OutputStream out = new java.io.FileOutputStream(temp)) {
+        channel.get(RemoteFolders.literal(source), out);
+      }
+      try (java.io.InputStream in = new java.io.FileInputStream(temp)) {
+        channel.put(in, RemoteFolders.literal(destination));
+      }
+    } finally {
+      if (!temp.delete()) temp.deleteOnExit();
+    }
+  }
+
+  private void copyRemoteToLocal(ChannelSftp channel, String source, File targetDirectory) throws Exception {
+    String name = source.substring(source.lastIndexOf('/') + 1);
+    File destination = FileOps.uniqueTarget(targetDirectory, name);
+    com.jcraft.jsch.SftpATTRS attrs = channel.stat(RemoteFolders.literal(source));
+    if (attrs.isDir()) {
+      if (!destination.mkdir() && !destination.isDirectory())
+        throw new IOException("Cannot create " + destination.getName());
+      for (ChannelSftp.LsEntry child : channel.ls(RemoteFolders.literal(source))) {
+        String childName = child.getFilename();
+        if (childName.equals(".") || childName.equals("..")) continue;
+        copyRemoteToLocal(channel, joinRemote(source, childName), destination);
+      }
+      return;
+    }
+    try (java.io.OutputStream out = new java.io.FileOutputStream(destination)) {
+      channel.get(RemoteFolders.literal(source), out);
+    }
+  }
+
+  private void copyLocalToRemote(ChannelSftp channel, File source, String destination) throws Exception {
+    if (source.isDirectory()) {
+      try { channel.mkdir(RemoteFolders.literal(destination)); } catch (Exception ignored) {}
+      File[] children = source.listFiles();
+      if (children != null) for (File child : children)
+        copyLocalToRemote(channel, child, joinRemote(destination, child.getName()));
+      return;
+    }
+    try (java.io.InputStream in = new java.io.FileInputStream(source)) {
+      channel.put(in, RemoteFolders.literal(destination));
+    }
   }
 
   private void confirmDelete(File file) {
@@ -992,7 +1201,8 @@ public final class FileManagerModule implements ModuleV1 {
   }
 
   private void newFolder() {
-    if (current == null) return;
+    final org.json.JSONObject profile = remoteTargetProfile();
+    if (profile == null && current == null) return;
     EditText input = field("New folder");
     LinearLayout box = new LinearLayout(activity);
     box.setPadding(dp(16), dp(8), dp(16), 0);
@@ -1006,6 +1216,10 @@ public final class FileManagerModule implements ModuleV1 {
             setStatus("Enter a valid folder name.", RED);
             return;
           }
+          if (profile != null) {
+            createRemoteFolder(profile, name);
+            return;
+          }
           File target = new File(current, name);
           if (target.mkdir()) {
             setStatus("Created " + name + ".", GREEN);
@@ -1017,6 +1231,32 @@ public final class FileManagerModule implements ModuleV1 {
         })
         .setNegativeButton("CANCEL", null)
         .show();
+  }
+
+  private void createRemoteFolder(org.json.JSONObject profile, String name) {
+    final String parent = remotePath;
+    if (parent == null) return;
+    setStatus("Creating " + name + "…", CYAN);
+    remoteWorker.execute(() -> {
+      String failure = null;
+      try {
+        RemoteFolders.connect(profile, channel ->
+            channel.mkdir(RemoteFolders.literal(joinRemote(parent, name))));
+      } catch (Exception error) {
+        logError("remote-mkdir-failed", error);
+        failure = error.getMessage();
+      }
+      final String problem = failure;
+      main.post(() -> {
+        if (activity == null) return;
+        if (problem != null) {
+          setStatus("Could not create the folder: " + problem, RED);
+          return;
+        }
+        setStatus("Created " + name + ".", GREEN);
+        listRemote(profile, parent);
+      });
+    });
   }
 
   private void jumpToPath() {
