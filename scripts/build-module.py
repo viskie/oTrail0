@@ -73,7 +73,7 @@ notes={'god':'Three-column landscape controls; existing GOD settings, drafts, so
        'logger':'Host-observed module lifecycle, task and crash log with searchable UI, error filter and text export.',
        'reports':'Custom date range pickers use the navigation search popup background.',
        'pop3':'Multi-mailbox POP3 client with an offline inbox per account, encrypted transport and automatic sync whenever the module opens.',
-       'files':'Integrated TP open and save picker for local, Debian and configured SFTP folders.',
+       'files':'Integrated TP open and save picker for local, Debian and configured SFTP folders. Fixes copy, paste and row action buttons not responding and blocks unsafe cross-server SFTP paste.',
        'phone':'Live status, duration and call controls below one aligned dial pad, with in-call DTMF.',
        'sms':'Activation requests the default SMS role, followed by outstanding messaging and notification permissions.',
        'browser':'Independent tabs, desktop Firefox user agent for all requests, compact toolbar/dev tools, and persistent cookies.',

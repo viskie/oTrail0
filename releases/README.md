@@ -1,5 +1,9 @@
 # Installable builds
 
+## 0.5.15
+
+FILES 1.4.2 fixes copy, paste and row action buttons that did not respond, blocks unsafe cross-server SFTP paste, and adds status feedback. The floating module actions button is more reliable.
+
 ## 0.5.14
 
 The extensions list downloads the catalogue from `main` again. It used a fixed old tag before, so new module versions did not show. This build also carries FILES 1.4.1 and BTKEYBOARD 2.3.1.

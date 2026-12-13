@@ -140,6 +140,8 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
     if(!(decor instanceof android.view.ViewGroup))return;
     if(floatingBack!=null)return;
     floatingBack=new LinearLayout(this);
+    floatingBack.setClickable(false);
+    floatingBack.setFocusable(false);
     floatingBack.setOrientation(LinearLayout.HORIZONTAL);
     floatingBack.setGravity(android.view.Gravity.CENTER_VERTICAL);
     floatingBack.setTag(R.id.preserve_overlay_shape, Boolean.TRUE);
@@ -161,7 +163,8 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
     floatingActions.addView(note,fabParams(32));
     floatingActions.addView(extensions,fabParams(32));
     floatingActions.setVisibility(View.GONE);
-    floatingToggle.setOnClickListener(v->{if(floatingExpanded)collapseFloatingActions();else expandFloatingActions();});
+    floatingToggle.setClickable(true);
+    floatingToggle.setOnClickListener(v->{try{if(floatingExpanded)collapseFloatingActions();else expandFloatingActions();}catch(Throwable error){android.util.Log.e("oTrail","floating actions failed",error);}});
     floatingBack.addView(floatingToggle,fabParams(34));
     floatingBack.addView(floatingActions);
     android.widget.FrameLayout.LayoutParams params=

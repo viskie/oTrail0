@@ -788,8 +788,8 @@ public final class FileManagerModule implements ModuleV1 {
     row.addView(top);
 
     row.addView(label(detail,9,MUTED));
-    row.setOnClickListener(v->openAction.run());
-    more.setOnClickListener(v->{if(menu!=null)menu.run();});
+    row.setOnClickListener(v->{try{openAction.run();}catch(Throwable error){logError("row-open-failed",error);setStatus(error.getMessage()==null?error.getClass().getSimpleName():error.getMessage(),RED);}});
+    more.setOnClickListener(v->{if(menu==null)return;try{menu.run();}catch(Throwable error){logError("row-menu-failed",error);setStatus(error.getMessage()==null?error.getClass().getSimpleName():error.getMessage(),RED);}});
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
     p.setMargins(0, dp(2), 0, dp(2));
     row.setLayoutParams(p);
@@ -949,17 +949,18 @@ public final class FileManagerModule implements ModuleV1 {
   private void paste() {
     org.json.JSONObject targetProfile = remoteTargetProfile();
     if (remoteClipPath != null) {
+      if (targetProfile == null && current == null) { setStatus("Open a destination folder first.", RED); return; }
       pasteRemote(targetProfile != null);
       return;
     }
     File source = clipSource;
-    if (source == null) return;
+    if (source == null) { setStatus("Nothing to paste.", MUTED); return; }
     if (targetProfile != null) {
       uploadToRemote(source, targetProfile);
       return;
     }
     File targetDirectory = current;
-    if (targetDirectory == null) return;
+    if (targetDirectory == null) { setStatus("Open a destination folder first.", RED); return; }
     String sourcePath = source.getAbsolutePath();
     String targetPath = targetDirectory.getAbsolutePath();
     if (sourcePath.equals(targetPath) || targetPath.startsWith(sourcePath + File.separator)) {
@@ -999,6 +1000,10 @@ public final class FileManagerModule implements ModuleV1 {
     final String targetPath = remoteTarget ? remotePath
         : (current == null ? null : current.getAbsolutePath());
     if (profile == null || sourcePath == null || targetPath == null) return;
+    if (remoteTarget && remoteClipRoot != null && !remoteClipRoot.equals(rootKey)) {
+      setStatus("Copy between different SFTP servers is not supported.", RED);
+      return;
+    }
     if (remoteTarget && (targetPath.equals(sourcePath) || targetPath.startsWith(sourcePath + "/"))) {
       setStatus("A folder cannot be copied into itself.", RED);
       return;
@@ -1202,7 +1207,7 @@ public final class FileManagerModule implements ModuleV1 {
 
   private void newFolder() {
     final org.json.JSONObject profile = remoteTargetProfile();
-    if (profile == null && current == null) return;
+    if (profile == null && current == null) { setStatus("Open a folder first.", RED); return; }
     EditText input = field("New folder");
     LinearLayout box = new LinearLayout(activity);
     box.setPadding(dp(16), dp(8), dp(16), 0);

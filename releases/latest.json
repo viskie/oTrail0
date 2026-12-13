@@ -1,8 +1,8 @@
 {
-  "versionCode": 88,
-  "versionName": "0.5.14-rc.1",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.14-rc.1-debug.apk",
-  "sha256": "72e305297a8e024f45d962a5bb993a68064bb4257beb78e51d70ccb5d8851c66",
-  "sizeBytes": 43527340,
-  "notes": "The extensions list now downloads from the live catalogue, so new modules and versions appear again. Includes FILES 1.4.1 SFTP copy, paste and new folder, and the BTKEYBOARD 2.3.1 RESET button."
+  "versionCode": 89,
+  "versionName": "0.5.15-rc.1",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.15-rc.1-debug.apk",
+  "sha256": "bde3dcf8937da3e2b00ad6809176fd1f29636c15764fd7f4706aafc3bbd51190",
+  "sizeBytes": 43527464,
+  "notes": "Fixes FILES copy, paste and row action buttons that did not respond, blocks unsafe cross-server SFTP paste, and adds status feedback. Includes FILES 1.4.2."
 }
