@@ -1,5 +1,9 @@
 # Installable builds
 
+## 0.5.12
+
+One floating actions button on every module opens Back, Quick note and the extensions panel. BTKEYBOARD 2.3.0 has a faster trackpad and split halves that are 30% smaller and sit at both screen edges. TP 1.4.1 keeps the floating keyboard and stops the bottom keyboard from opening.
+
 ## 0.5.9
 
 The workspace reserves space above oTraiL KB and temporarily expands the pane being edited. Back dismisses the keyboard and restores the previous divider positions.

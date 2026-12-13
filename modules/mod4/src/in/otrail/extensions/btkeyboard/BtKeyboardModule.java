@@ -404,11 +404,20 @@ public final class BtKeyboardModule implements ModuleV1 {
         final int hand=side;
         android.widget.FrameLayout bounds=new android.widget.FrameLayout(activity);
         across.addView(bounds,new LinearLayout.LayoutParams(0,dp(202),1));
+        // Each half takes 70% of its column and hugs the outer screen edge.
+        LinearLayout holder=new LinearLayout(activity);
+        holder.setOrientation(LinearLayout.HORIZONTAL);
+        bounds.addView(holder,new android.widget.FrameLayout.LayoutParams(-1,-1));
         LinearLayout half=new LinearLayout(activity);halves[side]=half;
         half.setOrientation(LinearLayout.VERTICAL);
         half.setBackground(panelBackground(UiConfig.MODULE_ACCENT));
-        android.widget.FrameLayout.LayoutParams hp=new android.widget.FrameLayout.LayoutParams(-1,-2);
-        hp.setMargins(dp(4),0,dp(12),0); bounds.addView(half,hp);
+        if(side==0){
+          holder.addView(half,new LinearLayout.LayoutParams(0,-2,7f));
+          holder.addView(new View(activity),new LinearLayout.LayoutParams(0,1,3f));
+        }else{
+          holder.addView(new View(activity),new LinearLayout.LayoutParams(0,1,3f));
+          holder.addView(half,new LinearLayout.LayoutParams(0,-2,7f));
+        }
         TextView grip=label("━",10,UiConfig.MODULE_ACCENT);
         grip.setGravity(Gravity.CENTER);grip.setContentDescription(side==0?"Move left keyboard":"Move right keyboard");
         half.addView(grip,new LinearLayout.LayoutParams(-1,dp(18)));
@@ -1408,8 +1417,8 @@ public final class BtKeyboardModule implements ModuleV1 {
           float dy = event.getY() - lastY;
           lastX = event.getX();
           lastY = event.getY();
-          remainderX += dx * 0.633333f;
-          remainderY += dy * 0.633333f;
+          remainderX += dx * 1.2f;
+          remainderY += dy * 1.2f;
           int moveX = (int) remainderX;
           int moveY = (int) remainderY;
           remainderX -= moveX;

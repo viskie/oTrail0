@@ -5,6 +5,8 @@ import android.content.*;
 import android.content.pm.PackageManager;
 import android.os.*;
 import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 import in.otrail.modules.ModuleV1;
 import java.io.*;
@@ -17,7 +19,8 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
 
   private static ModuleV1 retainedModule;
   private static String retainedId="",retainedVersion="";
-  private ModuleV1 module;private ModuleStore store;private SignedModuleCatalog.Release release;private View floatingBack;
+  private ModuleV1 module;private ModuleStore store;private SignedModuleCatalog.Release release;
+  private LinearLayout floatingBack,floatingActions;private Button floatingToggle;private boolean floatingExpanded;
   @Override public void onCreate(Bundle state){super.onCreate(state);store=new ModuleStore(this);
     try{
       String id=getIntent().getStringExtra("id"),version=store.active(id);
@@ -107,7 +110,7 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
   @Override protected void onResume(){super.onResume();log("resume","");if(module!=null)try{module.resume();}catch(RuntimeException e){failed(e);}}
   @Override protected void onPause(){log("pause","");if(module!=null)try{module.pause();}catch(RuntimeException e){CrashReports.save(this,"Module pause",e);}super.onPause();}
   boolean consumeModuleBack(){return module!=null&&module.backPressed();}
-  @Override public void onBackPressed(){ if(extensionsSwipe.dismiss())return;if(consumeModuleBack())return;super.onBackPressed();}
+  @Override public void onBackPressed(){ if(extensionsSwipe.dismiss())return;if(floatingExpanded){collapseFloatingActions();return;}if(consumeModuleBack())return;super.onBackPressed();}
   @Override protected void onDestroy(){
     log("close","");
     if(module!=null){
@@ -130,35 +133,80 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
   @Override public View keyboard(android.content.Context context,in.otrail.modules.KeyboardV1.Target target)throws Exception{
     return KeyboardHost.create(context,target);
   }
+  /** One floating button replaces the separate back and note icons. It reveals both plus the
+   *  extensions drawer, which some modules cannot reach with the left-swipe gesture. */
   private void addFloatingBack(){
     View decor=getWindow().getDecorView();
     if(!(decor instanceof android.view.ViewGroup))return;
     if(floatingBack!=null)return;
-    android.widget.Button button=new android.widget.Button(this);
-    button.setText("←");
-    button.setTextSize(11);
+    floatingBack=new LinearLayout(this);
+    floatingBack.setOrientation(LinearLayout.HORIZONTAL);
+    floatingBack.setGravity(android.view.Gravity.CENTER_VERTICAL);
+    floatingBack.setTag(R.id.preserve_overlay_shape, Boolean.TRUE);
+    floatingToggle=fabButton("⋯",true);
+    floatingToggle.setContentDescription("Module actions");
+    floatingActions=new LinearLayout(this);
+    floatingActions.setOrientation(LinearLayout.HORIZONTAL);
+    floatingActions.setGravity(android.view.Gravity.CENTER_VERTICAL);
+    Button back=fabButton("←",false);
+    back.setContentDescription("Back");
+    back.setOnClickListener(v->{collapseFloatingActions();onBackPressed();});
+    Button note=fabButton("✎",false);
+    note.setContentDescription("Quick note");
+    note.setOnClickListener(v->{collapseFloatingActions();NotesOverlay.open(this);});
+    Button extensions=fabButton("☰",false);
+    extensions.setContentDescription("Open extensions panel");
+    extensions.setOnClickListener(v->{collapseFloatingActions();extensionsSwipe.open(this);});
+    floatingActions.addView(back,fabParams(32));
+    floatingActions.addView(note,fabParams(32));
+    floatingActions.addView(extensions,fabParams(32));
+    floatingActions.setVisibility(View.GONE);
+    floatingToggle.setOnClickListener(v->{if(floatingExpanded)collapseFloatingActions();else expandFloatingActions();});
+    floatingBack.addView(floatingToggle,fabParams(34));
+    floatingBack.addView(floatingActions);
+    android.widget.FrameLayout.LayoutParams params=
+        new android.widget.FrameLayout.LayoutParams(-2,-2,android.view.Gravity.TOP|android.view.Gravity.START);
+    params.leftMargin=dp(8);params.topMargin=dp(6);
+    ((android.view.ViewGroup)decor).addView(floatingBack,params);
+  }
+  private void expandFloatingActions(){
+    if(floatingActions==null)return;
+    floatingExpanded=true;
+    floatingActions.getChildAt(1).setVisibility(NotesOverlay.available(this)?View.VISIBLE:View.GONE);
+    floatingActions.setVisibility(View.VISIBLE);
+  }
+  private void collapseFloatingActions(){
+    floatingExpanded=false;
+    if(floatingActions!=null)floatingActions.setVisibility(View.GONE);
+  }
+  private Button fabButton(String text,boolean primary){
+    Button button=new Button(this);
+    button.setText(text);
+    button.setTextSize(primary?13:12);
     button.setTextColor(0xff80fff4);
     button.setAllCaps(false);
-    button.setTag(R.id.preserve_overlay_shape, Boolean.TRUE);
+    button.setMinWidth(0);button.setMinimumWidth(0);button.setMinHeight(0);button.setMinimumHeight(0);
+    button.setPadding(0,0,0,0);
+    button.setBackgroundTintList(null);
+    button.setTag(R.id.preserve_overlay_shape,Boolean.TRUE);
     android.graphics.drawable.GradientDrawable frame=new android.graphics.drawable.GradientDrawable();
     frame.setColor(0xeb102126);
     frame.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-    frame.setStroke(dp(2), 0xff42e2da);
+    frame.setStroke(dp(primary?2:1),primary?0xff42e2da:0xff2f9d99);
     button.setBackground(frame);
     button.setElevation(dp(6));
-    button.setOnClickListener(v->onBackPressed());
-    android.widget.FrameLayout.LayoutParams params=new android.widget.FrameLayout.LayoutParams(dp(34),dp(34));
-    params.gravity=android.view.Gravity.TOP|android.view.Gravity.START;
-    params.leftMargin=dp(8);params.topMargin=dp(8);
-    button.setLayoutParams(params);
-    ((android.view.ViewGroup)decor).addView(button);
-    floatingBack=button;
+    return button;
+  }
+  private LinearLayout.LayoutParams fabParams(int size){
+    LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(size),dp(size));
+    params.setMargins(dp(4),0,dp(4),0);
+    return params;
   }
   private void removeFloatingBack(){
     if(floatingBack==null)return;
     View parent=(View)floatingBack.getParent();
     if(parent instanceof android.view.ViewGroup)((android.view.ViewGroup)parent).removeView(floatingBack);
-    floatingBack=null;
+    floatingBack=null;floatingActions=null;floatingToggle=null;floatingExpanded=false;
   }
   private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
   @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus); if(focus)extensionsSwipe.installEdge(this);if(focus){getWindow().setDecorFitsSystemWindows(false);android.view.WindowInsetsController controller=getWindow().getDecorView().getWindowInsetsController();if(controller!=null){controller.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);controller.hide(android.view.WindowInsets.Type.systemBars());}}}

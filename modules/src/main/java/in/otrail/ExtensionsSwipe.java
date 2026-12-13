@@ -84,6 +84,12 @@ final class ExtensionsSwipe {
     return forward.test(e);
   }
 
+  /** Opens the drawer without a swipe. Used by the floating module actions. */
+  void open(Activity a){
+    if(overlay!=null || a.getParent()!=null)return;
+    show(a);
+  }
+
   boolean visible(){return overlay!=null;}
 
   boolean dismiss(){

@@ -179,7 +179,7 @@ public final class DocsModule implements ModuleV1 {
   private boolean keyboardUnavailable;
   private void updateKeyboard() {
     if (overlay == null) return;
-    boolean show = landscape() && prefs().getBoolean("floatingKeys",false);
+    boolean show = prefs().getBoolean("floatingKeys",false);
     if (!show && floatingKeys != null) {
       overlay.removeView(floatingKeys);
       floatingKeys = null;
@@ -249,8 +249,11 @@ public final class DocsModule implements ModuleV1 {
   private void updatePane(){
     if(activity==null||shellLayout==null)return;
     boolean wide=landscape();
-    for(EditText field:new EditText[]{input,findInput,replaceInput})if(field!=null)field.setShowSoftInputOnFocus(!wide);
-    if(wide){
+    // The floating keyboard replaces the stock soft keyboard, so it must not open below.
+    boolean floating=prefs().getBoolean("floatingKeys",false);
+    boolean blockIme=wide||floating;
+    for(EditText field:new EditText[]{input,findInput,replaceInput})if(field!=null)field.setShowSoftInputOnFocus(!blockIme);
+    if(blockIme){
       android.view.inputmethod.InputMethodManager ime=activity.getSystemService(android.view.inputmethod.InputMethodManager.class);
       if(ime!=null)ime.hideSoftInputFromWindow(window.getWindowToken(),0);
     }
@@ -338,7 +341,7 @@ public final class DocsModule implements ModuleV1 {
     android.widget.Spinner leading = selector(form,"Line spacing",new String[]{"100%","115%","130%","150%"},
         spacing.indexOf(prefs().getInt("leading",100)));
     android.widget.Switch keyboard = new android.widget.Switch(activity);
-    keyboard.setText("Floating keyboard in landscape");
+    keyboard.setText("Floating keyboard");
     keyboard.setTextColor(TEXT);
     keyboard.setChecked(prefs().getBoolean("floatingKeys",false));
     form.addView(keyboard);

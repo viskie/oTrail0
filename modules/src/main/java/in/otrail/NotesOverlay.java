@@ -32,10 +32,8 @@ final class NotesOverlay implements Application.ActivityLifecycleCallbacks {
     return new File(a.getFilesDir(), "modules/notes-hidden/" + key);
   }
 
-  static void refresh(Activity a) {
-    if (a.getParent() != null || a.isFinishing() || a.isDestroyed()) return;
-    FrameLayout decor = (FrameLayout) a.getWindow().getDecorView();
-    View existing = decor.findViewWithTag(TAG);
+  /** True when the notes module is installed and its shortcut is not hidden for this screen. */
+  static boolean available(Activity a) {
     String key = scope(a);
     File packages = new File(a.getFilesDir(), "modules/packages/mod13");
     File[] versions = packages.listFiles();
@@ -48,7 +46,24 @@ final class NotesOverlay implements Application.ActivityLifecycleCallbacks {
         }
       }
     }
-    if (!installed || key == null || hidden(a, key).exists()) {
+    return installed && key != null && !hidden(a, key).exists();
+  }
+
+  /** Opens the quick note for this screen, like tapping the floating pencil. */
+  static void open(Activity a) {
+    openNote(a);
+  }
+
+  static void refresh(Activity a) {
+    if (a.getParent() != null || a.isFinishing() || a.isDestroyed()) return;
+    FrameLayout decor = (FrameLayout) a.getWindow().getDecorView();
+    View existing = decor.findViewWithTag(TAG);
+    // Modules show the pencil inside their single floating actions button.
+    if (a instanceof ModuleActivity) {
+      if (existing != null) decor.removeView(existing);
+      return;
+    }
+    if (!available(a)) {
       if (existing != null) decor.removeView(existing);
       return;
     }
