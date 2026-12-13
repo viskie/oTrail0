@@ -61,6 +61,8 @@ public final class DebianShell implements ModuleV1 {
   private Host host;
   private LinearLayout root;
   private LinearLayout tabsRow;
+  private LinearLayout actionMenu;
+  private Button menuToggle;
   private LinearLayout keyboardRows;
   private View moduleKeyboard;
   private TextView status;
@@ -126,12 +128,14 @@ public final class DebianShell implements ModuleV1 {
     root.setPadding(dp(8), dp(6), dp(8), dp(6));
     root.setFocusableInTouchMode(true);
 
-    root.addView(header());
     status = label("Preparing shared Debian image…", UiConfig.MODULE_LABEL_SIZE_SP, UiConfig.MODULE_MUTED);
     status.setMaxLines(2);
     status.setEllipsize(TextUtils.TruncateAt.END);
     root.addView(status);
     root.addView(tabsBar(), new LinearLayout.LayoutParams(-1, dp(32)));
+    actionMenu = (LinearLayout) actionMenuPanel();
+    actionMenu.setVisibility(View.GONE);
+    root.addView(actionMenu, new LinearLayout.LayoutParams(-1, -2));
     root.addView(terminalPanel(), new LinearLayout.LayoutParams(-1, 0, 1));
     tools = clipboardRow();
     tools.setVisibility(prefs.getBoolean("tools", true) ? View.VISIBLE : View.GONE);
@@ -145,7 +149,6 @@ public final class DebianShell implements ModuleV1 {
     debugText.setSingleLine(true);
     debugText.setEllipsize(TextUtils.TruncateAt.START);
     root.addView(debugText);
-    root.addView(navRow());
 
     restoreHistory();
     int restoredActive = restoreState();
@@ -225,7 +228,66 @@ public final class DebianShell implements ModuleV1 {
     tabsRow.setOrientation(LinearLayout.HORIZONTAL);
     tabsRow.setGravity(Gravity.CENTER_VERTICAL);
     scroll.addView(tabsRow, new HorizontalScrollView.LayoutParams(-2, -1));
-    return scroll;
+
+    LinearLayout bar = new LinearLayout(activity);
+    bar.setOrientation(LinearLayout.HORIZONTAL);
+    bar.setGravity(Gravity.CENTER_VERTICAL);
+    bar.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1));
+    menuToggle = chip("\u22EF", this::toggleActionMenu);
+    menuToggle.setContentDescription("Open consolidated actions menu");
+    bar.addView(menuToggle, new LinearLayout.LayoutParams(-2, -1));
+    return bar;
+  }
+
+  private View actionMenuPanel() {
+    LinearLayout panel = new LinearLayout(activity);
+    panel.setOrientation(LinearLayout.VERTICAL);
+    panel.setPadding(dp(2), dp(2), dp(2), dp(2));
+    GradientDrawable background = new GradientDrawable();
+    background.setColor(UiConfig.MODULE_SURFACE);
+    background.setCornerRadius(dp(8));
+    background.setStroke(dp(1), UiConfig.MODULE_DIVIDER);
+    panel.setBackground(background);
+
+    addMenuButton(panel, "REPAIR", this::repair);
+    addMenuButton(panel, "HALT", this::exitAll);
+    Button text = addMenuButton(panel, "TEXT", this::appearance);
+    text.setContentDescription("Configure terminal font and colors");
+    Button main = addMenuButton(panel, "MAIN", () -> {
+      if (active == null) return;
+      if (prefs != null) prefs.edit().putInt("mainShell", active.number).apply();
+      status.setText("Main shell set to " + active.number);
+    });
+    main.setContentDescription("Set the current shell as the main shell used by the base app toggle");
+
+    String[][] items = {
+        {"Files", "files"},
+        {"Capsule", "capsule"},
+        {"</> GOD", "god"},
+        {">_ START", "start"},
+        {"\u2699 STORAGE", "storage"},
+        {"\u21BB REINSTALL", "repair"}
+    };
+    for (String[] item : items) {
+      Button button = addMenuButton(panel, item[0], () -> runNav(item[1]));
+      button.setTextSize(8);
+    }
+    return panel;
+  }
+
+  private Button addMenuButton(LinearLayout panel, String text, Runnable action) {
+    Button button = chip(text, action);
+    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+    params.setMargins(0, dp(1), 0, dp(1));
+    panel.addView(button, params);
+    return button;
+  }
+
+  private void toggleActionMenu() {
+    if (actionMenu == null) return;
+    boolean show = actionMenu.getVisibility() != View.VISIBLE;
+    actionMenu.setVisibility(show ? View.VISIBLE : View.GONE);
+    if (menuToggle != null) menuToggle.setText(show ? "\u00D7" : "\u22EF");
   }
 
   private View terminalPanel() {

@@ -80,7 +80,7 @@ notes={'god':'Three-column landscape controls; existing GOD settings, drafts, so
        'opay':'Screenshots enabled in UPI-Pe. The payment form identifies names supplied by scanned QRs.',
        'docs':'Optional draggable landscape keyboard and Debian storage mounts.',
        'device':'Android device shell, per-backend command discovery and Vulkan compute.',
-       'shell-manager':'Debian and Android PTY tabs, explicit capsules and FILES integration.',
+       'shell-manager':'Debian and Android PTY tabs, explicit capsules, FILES integration, and a collapsible action menu.',
        'kb':'Fast two-thumb typing: key gaps select the nearest key, overlapping presses type in touch-down order, and backspace repeat follows its own finger.'}[args.module]
 release=dict(manifest,url='https://raw.githubusercontent.com/viskie/oTrail0/'+args.ref+'/modules/releases/'+output.name,sha256=hashlib.sha256(output.read_bytes()).hexdigest(),sizeBytes=output.stat().st_size,notes=notes)
 if args.module=='god':
