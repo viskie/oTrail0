@@ -60,6 +60,7 @@ public final class FileManagerModule implements ModuleV1 {
   private org.json.JSONObject downloadProfile;
   private static final int SFTP_SAVE = 8741;
   private String pickMode;
+  private boolean projectPicker;
   private EditText saveName;
   private View saveThere;
   private Activity activity;
@@ -96,6 +97,7 @@ public final class FileManagerModule implements ModuleV1 {
     this.activity = activity;
     this.host = host;
     pickMode=activity.getIntent().getStringExtra("tpPicker");
+    projectPicker="project".equals(pickMode);
     remotes = new RemoteFolders(activity);
     for(String id:remotes.prefs.getAll().keySet()) {
       try {remoteProfiles.put(id,remotes.read(id));}
@@ -130,11 +132,15 @@ public final class FileManagerModule implements ModuleV1 {
 
     LinearLayout header = new LinearLayout(activity);
     header.setGravity(Gravity.CENTER_VERTICAL);
-    TextView title = label(pickMode==null?"FILE MANAGER":("save".equals(pickMode)?"SAVE IN FILES":"OPEN FROM FILES"), 17, TEXT);
+    String pickTitle = projectPicker ? "PROJECT FOLDER" : pickMode==null?"FILE MANAGER":("save".equals(pickMode)?"SAVE IN FILES":"OPEN FROM FILES");
+    TextView title = label(pickTitle, 17, TEXT);
     title.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
     header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
     header.addView(chip("↑ UP", this::goUp), new LinearLayout.LayoutParams(dp(58), dp(30)));
     root.addView(header);
+    if(projectPicker){
+      root.addView(chip("Use This Folder",this::pickProject),new LinearLayout.LayoutParams(-1,dp(32)));
+    }
     if("terminal".equals(pickMode)){
       root.addView(chip("Use current folder",()->{
         if(current==null || rootKey.startsWith("sftp-")){setStatus("Choose a local folder or import a remote file",RED);return;}
@@ -283,7 +289,7 @@ public final class FileManagerModule implements ModuleV1 {
         for (GoogleDrive.Entry entry : listed) entriesList.addView(driveRow(profile, entry));
         if (listed.isEmpty()) entriesList.addView(note("This folder is empty."));
         setStatus(listed.size() + " entr" + (listed.size() == 1 ? "y" : "ies")
-            + " · Tap a file to save a copy", MUTED);
+            + (projectPicker ? " · Tap a folder to browse" : " · Tap a file to save a copy"), MUTED);
       });
     });
   }
@@ -297,6 +303,8 @@ public final class FileManagerModule implements ModuleV1 {
         driveIds.add(entry.id);
         driveNames.add(entry.name);
         listCurrentDrive(profile);
+      } else if (projectPicker) {
+        setStatus("Choose a folder, not a file.", CYAN);
       } else {
         chooseDriveDownload(profile, entry);
       }
@@ -370,6 +378,7 @@ public final class FileManagerModule implements ModuleV1 {
   }
 
   private void chooseDownload(org.json.JSONObject profile,String path,String name) {
+    if(projectPicker){setStatus("Choose a folder, not a file.",CYAN);return;}
     if(pickMode!=null){pick(EditorStorage.remote(rootKey,path),true);return;}
     downloadProfile=profile; downloadPath=path; downloadKind="sftp";
     activity.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
@@ -413,7 +422,7 @@ public final class FileManagerModule implements ModuleV1 {
     for(Map.Entry<String,org.json.JSONObject> item:remoteProfiles.entrySet()){
       org.json.JSONObject profile=item.getValue();
       final boolean drive="google".equals(profile.optString("type"));
-      if(pickMode!=null && drive)continue;
+      if(pickMode!=null && drive && !projectPicker)continue;
       final String title=drive?profile.optString("account")+" · Google Drive"
           :profile.optString("user")+"@"+profile.optString("host")+":"+profile.optString("folder");
       View source=rootChip(title,item.getKey());
@@ -448,7 +457,7 @@ public final class FileManagerModule implements ModuleV1 {
     frame.setColor(CYAN);
     frame.setStroke(dp(1), 0xff000000);
     button.setBackground(frame);
-    button.setOnClickListener(v -> {if(pickMode!=null)configureRemote();else addLocation();});
+    button.setOnClickListener(v -> {if(pickMode!=null && !projectPicker)configureRemote();else addLocation();});
     return button;
   }
 
@@ -799,10 +808,41 @@ public final class FileManagerModule implements ModuleV1 {
   }
 
   private void openFile(File file) {
+    if(projectPicker){setStatus("Choose a folder, not a file.",CYAN);return;}
     if(pickMode!=null){pick(Uri.fromFile(file),true);return;}
     if (isPdf(file)) openPdf(file);
     else if (FileOps.isText(file)) viewText(file);
     else details(file);
+  }
+
+  private void pickProject(){
+    try{
+      org.json.JSONObject ref=new org.json.JSONObject().put("v",ProjectStorage.VERSION);
+      String name;
+      if(rootKey!=null && rootKey.startsWith("gdrive-")){
+        if(!remoteProfiles.containsKey(rootKey))throw new IOException("This Google Drive account was removed. Pick another location.");
+        if(driveIds.isEmpty())throw new IOException("Open a Google Drive folder first.");
+        name=driveNames.isEmpty()?"Google Drive":driveNames.get(driveNames.size()-1);
+        ref.put("backend","drive").put("profile",rootKey)
+            .put("path",driveIds.get(driveIds.size()-1)).put("name",name);
+      }else if(rootKey!=null && rootKey.startsWith("sftp-")){
+        if(!remoteProfiles.containsKey(rootKey))throw new IOException("This SFTP location was removed. Pick another location.");
+        if(remotePath==null||remotePath.isEmpty())throw new IOException("Open an SFTP folder first.");
+        name=remotePath.length()>1?remotePath.substring(remotePath.lastIndexOf('/')+1):remotePath;
+        if(name.isEmpty())name=remotePath;
+        ref.put("backend","sftp").put("profile",rootKey).put("path",remotePath).put("name",name);
+      }else{
+        if(current==null||!current.isDirectory())throw new IOException("Open a folder first.");
+        name=current.getName().isEmpty()?"Local":current.getName();
+        ref.put("backend","local").put("rootKey",rootKey==null?"":rootKey)
+            .put("path",current.getCanonicalPath()).put("name",name);
+      }
+      activity.setResult(Activity.RESULT_OK,new Intent().putExtra("tpProject",ref.toString()));
+      activity.finish();
+    }catch(Exception error){
+      logError("project-pick-failed",error);
+      setStatus(error.getMessage()==null?"Cannot use this folder":error.getMessage(),RED);
+    }
   }
 
   private void pickName(){

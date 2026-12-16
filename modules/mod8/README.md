@@ -55,6 +55,8 @@ Browse folders, open file details, download files to a document picker destinati
 downloaded as files — the module reports this instead of saving an unusable copy. Removing the
 tab forgets the account; revoke access later in the Google account's third-party apps page.
 
+**TP project picker** — When TP opens FILES with the project mode (`tpPicker=project`), the screen title is **PROJECT FOLDER** and a **Use This Folder** button returns the open folder to TP. All tabs are available, including saved SFTP folders and Google Drive accounts. The result is a small versioned reference with a backend kind, an opaque profile ID and a local path, SFTP path or Drive folder ID; it never contains passwords or tokens. Open, Save As and terminal-import picker modes are unchanged. The shared `ProjectStorage` API lists project children and returns editor file references: local and SFTP files open and save in place, Google Drive regular text and DOCX files open read-only with Save As for a writable copy, and Google Docs or shortcuts report an unsupported message. The TP build compiles these helper sources directly, so both modules reuse the same FILES profiles and host-key checks.
+
 Remote search covers SFTP folders only; Google Drive folders list their own contents.
 
 The search field filters file and folder names in the open folder and its descendants across local and SFTP sources. Results show relative paths; clear the query to return to the open folder. Searches skip directory symlinks and show up to 250 matches.

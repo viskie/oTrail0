@@ -5,16 +5,29 @@ import android.net.Uri;
 import com.jcraft.jsch.*;
 import java.io.*;
 import java.nio.file.*;
+import java.util.List;
 import java.util.UUID;
+import org.json.JSONObject;
 
 /** File references contain the profile ID and path. Credentials stay in the FILES keystore. */
 public final class EditorStorage {
   static Uri remote(String id,String path) {
     return new Uri.Builder().scheme("otrail-sftp").authority(id).path(path).build();
   }
-  public static boolean remote(Uri uri) { return "otrail-sftp".equals(uri.getScheme()); }
+  public static boolean remote(Uri uri) {
+    return "otrail-sftp".equals(uri.getScheme()) || drive(uri);
+  }
+
+  /** A Google Drive file reference: opaque profile ID, Drive item ID and display name. */
+  public static Uri drive(String id, String fileId, String name) {
+    return new Uri.Builder().scheme("otrail-drive").authority(id)
+        .appendPath(fileId).appendPath(name == null || name.isEmpty() ? fileId : name).build();
+  }
+
+  public static boolean drive(Uri uri) { return "otrail-drive".equals(uri.getScheme()); }
 
   public static byte[] read(Context context,Uri uri,int limit) throws Exception {
+    if(drive(uri)) return readDrive(context,uri,limit);
     ByteArrayOutputStream bytes=new ByteArrayOutputStream();
     RemoteFolders.connect(new RemoteFolders(context).read(uri.getAuthority()),channel->{
       try(InputStream in=channel.get(RemoteFolders.literal(uri.getPath()))) {
@@ -28,7 +41,30 @@ public final class EditorStorage {
     return bytes.toByteArray();
   }
 
+  private static byte[] readDrive(Context context,Uri uri,final int limit) throws Exception {
+    List<String> parts=uri.getPathSegments();
+    if(parts.isEmpty())throw new IOException("Invalid Google Drive file reference");
+    JSONObject profile;
+    try { profile=new RemoteFolders(context).read(uri.getAuthority()); }
+    catch(Exception removed){ throw new IOException("This Google Drive account was removed from FILES. Pick the folder again."); }
+    final ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+    OutputStream limited=new OutputStream(){
+      private void check(int extra) throws IOException {
+        if(extra>limit-bytes.size())throw new IOException("File exceeds editor size limit");
+      }
+      @Override public void write(int value) throws IOException {
+        check(1);bytes.write(value);
+      }
+      @Override public void write(byte[] buffer,int offset,int length) throws IOException {
+        check(length);bytes.write(buffer,offset,length);
+      }
+    };
+    GoogleDrive.download(profile,parts.get(0),limited);
+    return bytes.toByteArray();
+  }
+
   public static void write(Context context,Uri uri,byte[] bytes) throws Exception {
+    if(drive(uri))throw new IOException("Google Drive files open read-only. Use Save As to save a copy.");
     if(remote(uri)){
       RemoteFolders.connect(new RemoteFolders(context).read(uri.getAuthority()),channel->replace(channel,uri.getPath(),bytes));
       return;

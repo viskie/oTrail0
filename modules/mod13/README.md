@@ -132,6 +132,12 @@ module uses only Android framework classes and its own OOXML/highlighter code.
 
 ## Landscape workspace
 
-CFG on the home screen and the editor menu control typeface, font size, line spacing, terminal font, visibility and width. The terminal takes 28% on the left by default. Tap either pane to direct hardware or Bluetooth keyboard input. A prepared GOD Debian root filesystem is required. TP reconnects to its own PTY while the Android module process lives. Force-stop or reboot ends that session.
+CFG on the home screen and the editor menu control typeface, font size, line spacing, terminal font, visibility and width. The left pane takes 28% by default and has a **SHELL | TREE** row. Switching views only changes which child is visible: the shell keeps running and the tree keeps its folder, expansion and selection.
+
+**SHELL** shows the shared TP Debian prompt. **RESET SHELL** restarts TP's own broker: the old TP shell and its jobs are ended, stale input and callbacks are discarded, and a fresh local Debian prompt starts after the viewport is refitted. Reset does not reload the editor, drop unsaved edits, or touch mod3 sessions, FILES connections or the shared rootfs. Status shows Resetting, Ready or Failed. There is no automatic SSH reconnect or command replay. A prepared GOD Debian root filesystem is required for the prompt; TREE works without it.
+
+**TREE** shows a project folder chosen with **OPEN FOLDER…** through the FILES project picker (local Debian, Phone, App Data, saved SFTP locations and Google Drive accounts). Folders open in place; tapping a file opens it in the editor after the usual unsaved-change check. The chosen root is stored as a versioned reference and restored when TP reopens. Listings load only on expansion, off the UI thread, with a 500-entry bound, and directory symlinks are not followed. Canceling the picker or failing to open a file leaves the current buffer intact. Local and SFTP files save back in place. Google Drive text and DOCX files open read-only; use Save As to write a copy to a writable location. Google Docs, Sheets, Slides and shortcuts show a clear unsupported message. Error states include Retry, and a removed FILES account or untrusted SSH key asks you to choose the folder again. TREE needs FILES 1.4.4 or later; an older FILES shows an upgrade message.
+
+TP reconnects to its own PTY while the Android module process lives. Force-stop or reboot ends that session.
 
 Landscape keyboard and terminal mount options are documented in [Device Shell](../../docs/device-shell.md).

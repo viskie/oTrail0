@@ -66,6 +66,7 @@ import org.json.JSONObject;
 public final class DocsModule implements ModuleV1 {
   private static final int OPEN = 7301;
   private static final int CREATE = 7302;
+  private static final int PROJECT = 7303;
   private static final int MAX_TEXT = 2 * 1024 * 1024;
   private static final int MAX_DOCX = 8 * 1024 * 1024;
 
@@ -244,6 +245,11 @@ public final class DocsModule implements ModuleV1 {
     panel.setY(Math.max(0,overlay.getHeight()-panel.getHeight())*Math.max(0,Math.min(1,y)));
   }
   private LinearLayout shellLayout;
+  private LinearLayout leftPane;
+  private FrameLayout leftContent;
+  private Button shellTabButton,treeTabButton,resetShellButton;
+  private TpProjectTree projectTree;
+  private boolean leftTreeMode;
   private TpTerminal terminal;
   private boolean landscape(){
     return activity.getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
@@ -261,18 +267,113 @@ public final class DocsModule implements ModuleV1 {
       if(ime!=null)ime.hideSoftInputFromWindow(window.getWindowToken(),0);
     }
     boolean show=wide&&prefs().getBoolean("ttyEnabled",true);
-    if(show&&terminal==null){
-      terminal=new TpTerminal(activity,host,terminalPixels());
-      shellLayout.addView(terminal,0,new LinearLayout.LayoutParams(0,-1,1f));
-    }else if(!show&&terminal!=null){shellLayout.removeView(terminal);terminal.dispose();terminal=null;}
     if(show){
+      if(leftPane==null)buildLeftPane();
+      if(leftPane.getParent()==null)shellLayout.addView(leftPane,0,new LinearLayout.LayoutParams(0,-1,100));
       int width=prefs().getInt("ttyWidth",28);
-      terminal.setLayoutParams(new LinearLayout.LayoutParams(0,-1,width));
-      window.setLayoutParams(new LinearLayout.LayoutParams(0,-1,100-width));
-      terminal.setFont(terminalPixels());
-    }else window.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1));
+      leftPane.setLayoutParams(new LinearLayout.LayoutParams(0,-1,width));
+      window.setLayoutParams(new LinearLayout.LayoutParams(0,-1,Math.max(20,100-width)));
+      applyLeftMode();
+      if(terminal!=null)terminal.setFont(terminalPixels());
+    }else{
+      if(leftPane!=null&&leftPane.getParent()!=null)shellLayout.removeView(leftPane);
+      if(terminal!=null){terminal.dispose();terminal=null;}
+      window.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1));
+    }
     editorAppearance();
     updateKeyboard();
+  }
+
+  /** Stable left pane container: a SHELL | TREE row above one content frame. */
+  private void buildLeftPane(){
+    leftPane=new LinearLayout(activity);
+    leftPane.setOrientation(LinearLayout.VERTICAL);
+    leftPane.setBackground(panel(SURFACE,BORDER,7));
+    LinearLayout tabs=new LinearLayout(activity);
+    tabs.setGravity(Gravity.CENTER_VERTICAL);
+    tabs.setBackgroundColor(HEADER);
+    shellTabButton=chip("SHELL",()->setLeftTreeMode(false));
+    treeTabButton=chip("TREE",()->setLeftTreeMode(true));
+    tabs.addView(shellTabButton,new LinearLayout.LayoutParams(0,dp(30),1));
+    tabs.addView(treeTabButton,new LinearLayout.LayoutParams(0,dp(30),1));
+    resetShellButton=chip("RESET SHELL",()->resetShell());
+    tabs.addView(resetShellButton,new LinearLayout.LayoutParams(dp(96),dp(30)));
+    leftPane.addView(tabs,new LinearLayout.LayoutParams(-1,dp(32)));
+    leftContent=new FrameLayout(activity);
+    leftPane.addView(leftContent,new LinearLayout.LayoutParams(-1,0,1f));
+    leftTreeMode=false;
+  }
+
+  private void setLeftTreeMode(boolean tree){
+    leftTreeMode=tree;
+    applyLeftMode();
+  }
+
+  private void applyLeftMode(){
+    if(leftPane==null)return;
+    if(shellTabButton!=null)shellTabButton.setTextColor(leftTreeMode?MUTED:ACCENT);
+    if(treeTabButton!=null)treeTabButton.setTextColor(leftTreeMode?ACCENT:MUTED);
+    if(resetShellButton!=null)resetShellButton.setVisibility(leftTreeMode?View.GONE:View.VISIBLE);
+    if(leftTreeMode){
+      ensureTree();
+      if(terminal!=null)terminal.setVisibility(View.GONE);
+      if(projectTree!=null){projectTree.setVisibility(View.VISIBLE);projectTree.resume();}
+    }else{
+      if(projectTree!=null)projectTree.setVisibility(View.GONE);
+      ensureTerminal();
+      if(terminal!=null)terminal.setVisibility(View.VISIBLE);
+    }
+  }
+
+  private void ensureTerminal(){
+    if(terminal!=null||leftContent==null||activity==null||host==null)return;
+    terminal=new TpTerminal(activity,host,terminalPixels());
+    leftContent.addView(terminal,new FrameLayout.LayoutParams(-1,-1));
+    terminal.setVisibility(leftTreeMode?View.GONE:View.VISIBLE);
+  }
+
+  private void ensureTree(){
+    if(projectTree!=null||leftContent==null||activity==null)return;
+    projectTree=new TpProjectTree(activity,prefs(),new TpProjectTree.Listener(){
+      @Override public void openFile(Uri uri,String name){openTreeFile(uri,name);}
+      @Override public void pickFolder(){pickProject();}
+      @Override public void status(String message){if(activity!=null)toast(message);}
+    });
+    leftContent.addView(projectTree,new FrameLayout.LayoutParams(-1,-1));
+  }
+
+  private void resetShell(){
+    if(leftContent!=null&&terminal==null)ensureTerminal();
+    if(terminal!=null)terminal.resetShell();
+  }
+
+  private void pickProject(){
+    try{
+      String version=host==null?null:host.moduleVersion("mod8");
+      if(version==null||version.isEmpty()||!projectPickerSupported(version)){
+        alert("Update FILES","Activate FILES 1.4.4 or later to pick a project folder.",null);
+        return;
+      }
+      Intent intent=new Intent().setClassName(activity,"in.otrail.ModuleActivity").putExtra("id","mod8")
+          .putExtra("tpPicker","project");
+      activity.startActivityForResult(intent,PROJECT);
+    }catch(Exception e){alert("Cannot open FILES",message(e),null);}
+  }
+
+  private void openTreeFile(Uri uri,String name){
+    if(activity==null||uri==null)return;
+    Runnable open=()->load(uri,name,null,null);
+    if(dirty)confirmDiscard(open);else open.run();
+  }
+
+  private static boolean projectPickerSupported(String value){
+    try{
+      String[] parts=value.split("\\.");
+      int major=Integer.parseInt(parts[0]);
+      int minor=parts.length>1?Integer.parseInt(parts[1]):0;
+      int patch=parts.length>2?Integer.parseInt(parts[2]):0;
+      return major>1||(major==1&&(minor>4||(minor==4&&patch>=4)));
+    }catch(Exception e){return false;}
   }
   private void editorAppearance(){
     if(input==null)return;
@@ -391,6 +492,8 @@ public final class DocsModule implements ModuleV1 {
 
   @Override public void close() {
     if(terminal!=null){terminal.dispose();terminal=null;}
+    if(projectTree!=null){projectTree.dispose();projectTree=null;}
+    leftPane=null;leftContent=null;shellTabButton=null;treeTabButton=null;resetShellButton=null;
     shellLayout=null;
     main.removeCallbacksAndMessages(null);
     highlightTask = null;
@@ -985,7 +1088,8 @@ public final class DocsModule implements ModuleV1 {
 
   private void save(boolean saveAs) {
     if (activity == null || input == null) return;
-    if (saveAs || uriString == null) {
+    if (saveAs || uriString == null
+        || in.otrail.extensions.files.EditorStorage.drive(Uri.parse(uriString))) {
       filesPicker(true);
       return;
     }
@@ -1063,6 +1167,13 @@ public final class DocsModule implements ModuleV1 {
   }
 
   @Override public void activityResult(int request, int result, Intent data) {
+    if(request==PROJECT){
+      if(result==Activity.RESULT_OK&&data!=null&&projectTree!=null){
+        String ref=data.getStringExtra("tpProject");
+        if(ref!=null&&!ref.isEmpty())projectTree.setRoot(ref);
+      }
+      return;
+    }
     if((request!=OPEN&&request!=CREATE)||result!=Activity.RESULT_OK||data==null)return;
     String selected=data.getStringExtra("tpFile");
     if(selected==null)return;
@@ -1858,9 +1969,11 @@ public final class DocsModule implements ModuleV1 {
         }
       }
       int column = position - lineStart + 1;
+      boolean drive = uriString != null
+          && in.otrail.extensions.files.EditorStorage.drive(Uri.parse(uriString));
       status.setText("Ln " + line + ", Col " + column + " · " + lines + " lines · "
           + SourceHighlighter.label(language) + (wrap ? "" : " · no wrap")
-          + (dirty ? " · UNSAVED" : ""));
+          + (drive ? " · Drive (read only)" : "") + (dirty ? " · UNSAVED" : ""));
     }
   }
 
