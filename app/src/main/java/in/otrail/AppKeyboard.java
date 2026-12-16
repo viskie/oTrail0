@@ -13,20 +13,25 @@ import java.util.*;
 
 /** Routes focused editors in app-owned activity and dialog windows to the active KB. */
 final class AppKeyboard implements Application.ActivityLifecycleCallbacks {
+  private boolean hardware;
+  private android.hardware.input.InputManager inputManager;
+  private final Set<Dock> docks=Collections.newSetFromMap(new WeakHashMap<>());
   private final Handler main=new Handler(Looper.getMainLooper());
   private final Set<View> observed=Collections.newSetFromMap(new WeakHashMap<>());
   private final Runnable scan=this::scan;
   private void schedule(){main.removeCallbacks(scan);main.post(scan);}
   private void scan(){
     for(View root:WindowInspector.getGlobalWindowViews()){
-      if(observed.contains(root) || !(root instanceof FrameLayout frame) ||
+      if(!observed.add(root))continue;
+      ActionShortcuts.attach(root);
+      if(!(root instanceof FrameLayout frame) ||
           !(root.findViewById(android.R.id.content) instanceof FrameLayout content))continue;
-      observed.add(root);
       if(root.getLayoutParams() instanceof WindowManager.LayoutParams lp){
         lp.flags|=WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM;
         root.getContext().getSystemService(WindowManager.class).updateViewLayout(root,lp);
       }
       Dock dock=new Dock(frame,content);
+      docks.add(dock);
       root.getViewTreeObserver().addOnWindowFocusChangeListener(hasFocus->{schedule();dock.update();});
       root.getViewTreeObserver().addOnGlobalFocusChangeListener((old,current)->root.post(dock::update));
       root.getViewTreeObserver().addOnPreDrawListener(()->{dock.update();return true;});
@@ -35,7 +40,22 @@ final class AppKeyboard implements Application.ActivityLifecycleCallbacks {
   }
   public void onActivityCreated(Activity a,Bundle b){
     a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
-    KeyboardState.metric(a);
+    if(inputManager==null){
+      android.content.Context app=a.getApplicationContext();
+      inputManager=app.getSystemService(android.hardware.input.InputManager.class);
+      if(inputManager!=null)inputManager.registerInputDeviceListener(new android.hardware.input.InputManager.InputDeviceListener(){
+        private void refresh(){
+          hardware=KeyboardState.hardwareKeyboard(app);
+          KeyboardState.metric(app);
+          for(Dock dock:docks) dock.update();
+        }
+        public void onInputDeviceAdded(int id){refresh();}
+        public void onInputDeviceChanged(int id){refresh();}
+        public void onInputDeviceRemoved(int id){refresh();}
+      },main);
+      hardware=KeyboardState.hardwareKeyboard(app);
+      KeyboardState.metric(app);
+    }
   }
   public void onActivityResumed(Activity a){schedule();a.getWindow().getDecorView().post(this::schedule);}
   public void onActivityPaused(Activity a){}
@@ -44,24 +64,26 @@ final class AppKeyboard implements Application.ActivityLifecycleCallbacks {
   public void onActivityDestroyed(Activity a){}
   public void onActivitySaveInstanceState(Activity a,Bundle b){}
 
-  private static final class Dock implements KeyboardV1.Target {
+  private final class Dock implements KeyboardV1.Target {
     final FrameLayout root,content;
     View editor,keys,body;
     ModuleWorkspaceActivity workspace;
     String version="";
     int padding;
-    boolean pending;
+    boolean pending,blocked;
     long nextWebProbe;
     Dock(FrameLayout root,FrameLayout content){this.root=root;this.content=content;}
     void update(){
       if(!root.hasWindowFocus())return;
-      if(KeyboardState.hardwareKeyboard(root.getContext())) {
-        KeyboardState.metric(root.getContext());
+      if(hardware) {
+        if(blocked && editor==null)return;
+        blocked=true;
         InputMethodManager ime=root.getContext().getSystemService(InputMethodManager.class);
         if(ime!=null)ime.hideSoftInputFromWindow(root.getWindowToken(),0);
         hide();
         return;
       }
+      blocked=false;
       View focus=root.findFocus();
       if(focus instanceof EditText text){
         // Some screens already provide an embedded terminal/preview keyboard.

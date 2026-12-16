@@ -39,7 +39,7 @@ public final class KeyboardModule implements ModuleV1,KeyboardV1 {
 
   @Override public String id(){return "mod14";}
 
-  @Override public View create(Activity activity,Host host){
+  @Override public View create(Activity activity,Host host) throws Exception {
     LinearLayout root=new LinearLayout(activity);
     root.setOrientation(LinearLayout.VERTICAL);
     root.setPadding(dp(activity,10),dp(activity,8),dp(activity,10),dp(activity,8));
@@ -80,7 +80,7 @@ public final class KeyboardModule implements ModuleV1,KeyboardV1 {
     });
     root.addView(enable);
     root.addView(picker);
-    keyboard[0]=createKeyboard(activity,new FieldTarget(preview));
+    keyboard[0]=host.keyboard(activity,new FieldTarget(preview));
     root.addView(keyboard[0],new LinearLayout.LayoutParams(-1,-2));
 
     ScrollView scroll=new ScrollView(activity);

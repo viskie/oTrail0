@@ -2,11 +2,8 @@ package in.otrail.modules;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.content.res.Configuration;
 import android.hardware.input.InputManager;
 import android.view.InputDevice;
-import android.view.KeyCharacterMap;
-import android.view.KeyEvent;
 
 /**
  * Shared keyboard metric for the host and downloaded modules.
@@ -30,29 +27,22 @@ public final class KeyboardState {
   /** Return SOURCE_NONE, SOURCE_PHYSICAL or SOURCE_BLUETOOTH. */
   public static int source(Context context) {
     if (context == null) return SOURCE_NONE;
-    int result = SOURCE_NONE;
-    try {
-      InputManager manager = context.getSystemService(InputManager.class);
-      if (manager != null) {
-        for (int id : manager.getInputDeviceIds()) {
-          InputDevice device = manager.getInputDevice(id);
-          if (device == null || device.isVirtual()) continue;
-          int sources = device.getSources();
-          boolean keyboard = (sources & InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD
-              && (sources & InputDevice.SOURCE_TOUCHSCREEN) == 0;
-          if (!keyboard) continue;
-          if ((sources & 0x02000000) != 0) return SOURCE_BLUETOOTH;
-          result = SOURCE_PHYSICAL;
-        }
+    InputManager manager = context.getSystemService(InputManager.class);
+    if (manager == null) return SOURCE_NONE;
+    for (int id : manager.getInputDeviceIds()) {
+      InputDevice device = manager.getInputDevice(id);
+      if (device != null && typingDevice(device.isVirtual(), device.isEnabled(),
+          device.getSources(), device.getKeyboardType())) {
+        // Both USB and Bluetooth HID keyboards satisfy this public capability check.
+        return SOURCE_PHYSICAL;
       }
-      Configuration config = context.getResources().getConfiguration();
-      if (config.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
-          && config.keyboard != Configuration.KEYBOARD_NOKEYS) return SOURCE_PHYSICAL;
-      if (KeyCharacterMap.deviceHasKey(KeyEvent.KEYCODE_A)
-          && config.keyboard != Configuration.KEYBOARD_NOKEYS) return SOURCE_PHYSICAL;
-    } catch (RuntimeException ignored) {
     }
-    return result;
+    return SOURCE_NONE;
+  }
+
+  static boolean typingDevice(boolean virtual,boolean enabled,int sources,int type) {
+    return !virtual && enabled && (sources & InputDevice.SOURCE_KEYBOARD)==InputDevice.SOURCE_KEYBOARD
+        && type==InputDevice.KEYBOARD_TYPE_ALPHABETIC;
   }
 
   /** Serialize the current metric into shared preferences and return the text form. */

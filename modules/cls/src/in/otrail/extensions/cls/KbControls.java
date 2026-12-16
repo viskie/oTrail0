@@ -78,14 +78,16 @@ public final class KbControls {
 
   /** The button label: the shortcut and the command name. */
   public static String label(String command) {
-    String key = controlKey(command);
-    return key == null ? command : "Ctrl+" + key + " : " + command;
+    return label(command,command);
   }
 
   /** Add the shortcut prefix to a button's own label text. */
   public static String label(String command, String text) {
     String key = controlKey(command);
-    return key == null ? text : "Ctrl+" + key + " : " + text;
+    if(key==null || text.isEmpty())return text;
+    String caption=text.equals(text.toUpperCase(java.util.Locale.ROOT))
+        ? text.substring(0,1)+text.substring(1).toLowerCase(java.util.Locale.ROOT) : text;
+    return caption+"("+key.toLowerCase(java.util.Locale.ROOT)+")";
   }
 
   /** Build one chip for a command. The caller decides the width and the action. */

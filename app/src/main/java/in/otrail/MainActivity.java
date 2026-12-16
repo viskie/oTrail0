@@ -534,6 +534,7 @@ public final class MainActivity extends Activity {
       in.otrail.modules.ModuleV1 module=store.load(release);
       in.otrail.modules.ModuleV1.Host hostAdapter=new DebianShellHost(store,release);
       View view=module.create(this,hostAdapter);
+      ActionShortcuts.markModule(view,module.id());
       debianShellModule=module;
       debianShellView=view;
       if(sidebarSlot != null){
@@ -602,7 +603,7 @@ public final class MainActivity extends Activity {
     public String crashLog(){return "";}
     public void clearLogs(){}
     public void keepProcessAlive(boolean active){if(active) ModuleSessionService.start(MainActivity.this); else ModuleSessionService.stop(MainActivity.this);}
-    public View keyboard(android.content.Context context,in.otrail.modules.KeyboardV1.Target target)throws Exception{return KeyboardHost.create(context,target);}
+    public View keyboard(android.content.Context context,in.otrail.modules.KeyboardV1.Target target)throws Exception{return KeyboardHost.embedded(context,target);}
   }
 
   private void showReligiousDirectory(){ReligiousDirectoryDialog.show(this,this::confirmNavigation);}

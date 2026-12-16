@@ -100,6 +100,7 @@ final class InlineShellWidget extends LinearLayout {
 
   private View controlRow() {
     LinearLayout row = new LinearLayout(activity);
+    row.setTag(R.id.shortcut_exempt,true);
     row.setGravity(Gravity.CENTER_VERTICAL);
     row.addView(chip("^C", () -> send("\u0003")), new LayoutParams(0, dp(30), 1));
     row.addView(chip("TAB", () -> send("\t")), new LayoutParams(0, dp(30), 1));

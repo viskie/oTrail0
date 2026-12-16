@@ -31,10 +31,6 @@ final class KeyboardHost {
   }
 
   static View create(Context context,KeyboardV1.Target target)throws Exception{
-    if(KeyboardState.hardwareKeyboard(context)){
-      KeyboardState.metric(context);
-      throw new IOException("Hardware keyboard connected");
-    }
     KeyboardV1 keyboard=load(context);
     View view=keyboard.createKeyboard(context,target);
     if(view==null){
@@ -43,7 +39,40 @@ final class KeyboardHost {
     }
     // A shell or IME may detach and reuse this exact view. Its key listeners
     // own the keyboard instance for the lifetime of the view.
+    view.setTag(R.id.shortcut_exempt, true);
     return view;
+  }
+
+  /** A shell can attach this slot before or after an external keyboard connects. */
+  static View embedded(Context context, KeyboardV1.Target target) {
+    class Slot extends android.widget.FrameLayout implements android.hardware.input.InputManager.InputDeviceListener {
+      final android.hardware.input.InputManager manager = context.getSystemService(android.hardware.input.InputManager.class);
+      Slot(){super(context);setTag(R.id.shortcut_exempt,true);}
+      void refresh(){
+        if(KeyboardState.hardwareKeyboard(context)){setVisibility(GONE);return;}
+        if(getChildCount()==0){
+          try {addView(create(context,target));}
+          catch(Exception | LinkageError unavailable){
+            android.util.Log.w("oTraiL-KB","Embedded keyboard unavailable",unavailable);
+            setVisibility(GONE);return;
+          }
+        }
+        setVisibility(VISIBLE);
+      }
+      @Override protected void onAttachedToWindow(){
+        super.onAttachedToWindow();
+        if(manager!=null)manager.registerInputDeviceListener(this,new android.os.Handler(android.os.Looper.getMainLooper()));
+        refresh();
+      }
+      @Override protected void onDetachedFromWindow(){
+        if(manager!=null)manager.unregisterInputDeviceListener(this);
+        super.onDetachedFromWindow();
+      }
+      public void onInputDeviceAdded(int id){refresh();}
+      public void onInputDeviceRemoved(int id){refresh();}
+      public void onInputDeviceChanged(int id){refresh();}
+    }
+    return new Slot();
   }
 
   /**
@@ -67,10 +96,9 @@ final class KeyboardHost {
       android.view.inputmethod.InputMethodManager ime =
           activity.getSystemService(android.view.inputmethod.InputMethodManager.class);
       if (ime != null) ime.hideSoftInputFromWindow(field.getWindowToken(), 0);
-      return null;
     }
     try {
-      View keyboard = create(activity, new KeyboardV1.Target() {
+      View keyboard = embedded(activity, new KeyboardV1.Target() {
         public void text(String value) {
           int a = Math.max(0, field.getSelectionStart());
           int b = Math.max(0, field.getSelectionEnd());
@@ -98,15 +126,13 @@ final class KeyboardHost {
               android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
         }
         host.addView(keyboard, params);
-        // Shrink the existing content above the keyboard.
-        if (host.getChildCount() >= 2) {
-          final android.view.View content = host.getChildAt(0);
-          keyboard.post(() -> {
-            int h = keyboard.getMeasuredHeight();
-            if (h <= 0) h = keyboard.getHeight();
-            if (h > 0 && content != null) content.setPadding(
-                content.getPaddingLeft(), content.getPaddingTop(),
-                content.getPaddingRight(), h);
+        if (host instanceof android.widget.FrameLayout && host.getChildCount() >= 2) {
+          View content = host.getChildAt(0);
+          int original = content.getPaddingBottom();
+          host.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            int inset = keyboard.isShown() ? keyboard.getHeight() : 0;
+            if (content.getPaddingBottom()!=original+inset)
+              content.setPadding(content.getPaddingLeft(),content.getPaddingTop(),content.getPaddingRight(),original+inset);
           });
         }
       }

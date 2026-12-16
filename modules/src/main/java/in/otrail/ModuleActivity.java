@@ -40,7 +40,8 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
       }
       boolean sharedStyle = ModuleAppearance.applies(id);
       if (sharedStyle) setTheme(R.style.ModuleTheme);
-      View view=module.create(this,this);setContentView(view);
+      View view=module.create(this,this);
+      ActionShortcuts.markModule(view,id);setContentView(view);
       if (sharedStyle) ModuleAppearance.attach(view,ModuleAppearance.purpleModule(id));
       log("create.complete", "");
       if(getParent()==null)addFloatingBack();
@@ -133,7 +134,7 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
     if(active)ModuleSessionService.start(this);else ModuleSessionService.stop(this);
   }
   @Override public View keyboard(android.content.Context context,in.otrail.modules.KeyboardV1.Target target)throws Exception{
-    return KeyboardHost.create(context,target);
+    return KeyboardHost.embedded(context,target);
   }
   /** One floating button replaces the separate back and note icons. It reveals both plus the
    *  extensions drawer, which some modules cannot reach with the left-swipe gesture. */
