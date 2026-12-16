@@ -38,11 +38,30 @@ final class ActionShortcuts {
 
   static void attach(View root) {
     ActionShortcuts shortcuts = new ActionShortcuts();
+    root.setTag(R.id.action_shortcuts,shortcuts);
     root.getViewTreeObserver().addOnGlobalLayoutListener(() -> shortcuts.refresh(root));
-    root.addOnUnhandledKeyEventListener((v,e) -> shortcuts.handle(e));
+    root.addOnUnhandledKeyEventListener((v,e) -> !shellWindow(root) && shortcuts.handle(e,false));
     shortcuts.refresh(root);
   }
 
+  static boolean shellWindow(View root){
+    if(root.getTag(R.id.shortcut_owner) instanceof android.app.Activity owner)return shellActive(owner);
+    android.content.Context context=root.getContext();
+    while(context instanceof android.content.ContextWrapper wrapper){
+      if(context instanceof android.app.Activity a)return shellActive(a);
+      context=wrapper.getBaseContext();
+    }
+    return false;
+  }
+  static boolean shellActive(android.app.Activity a){
+    if(a instanceof MainActivity main)return main.shellFocused();
+    if(a instanceof ModuleWorkspaceActivity workspace)return "mod3".equals(workspace.notesScope());
+    return a instanceof ModuleActivity && "mod3".equals(a.getIntent().getStringExtra("id"));
+  }
+  static boolean shellAction(android.app.Activity a,KeyEvent e){
+    Object value=a.getWindow().getDecorView().getTag(R.id.action_shortcuts);
+    return value instanceof ActionShortcuts shortcuts && shortcuts.handle(e,true);
+  }
   private record Control(TextView label,View target) {}
   private void collect(View view,List<Control> buttons) {
     if(view.getVisibility()!=View.VISIBLE || Boolean.TRUE.equals(view.getTag(R.id.shortcut_exempt))) return;
@@ -60,7 +79,9 @@ final class ActionShortcuts {
 
   private void refresh(View root) {
     List<Control> buttons = new ArrayList<>();
-    collect(root,buttons);
+    View drawer=root.findViewById(R.id.extensions_drawer), menu=root.findViewById(R.id.map_menu_panel);
+    if(drawer!=null && drawer.isShown())collect(drawer,buttons);
+    else if(menu==null || !menu.isShown()) collect(root,buttons);
     actions.clear();
     // Multiple controls for the same explicit editor command share its binding.
     for (Control control : buttons) {
@@ -116,8 +137,8 @@ final class ActionShortcuts {
     if(control.target.isEnabled() || !actions.containsKey(key)) actions.put(key,control.target);
   }
 
-  private boolean handle(KeyEvent event) {
-    if (!event.hasModifiers(KeyEvent.META_CTRL_ON)) return false;
+  private boolean handle(KeyEvent event,boolean shell) {
+    if (!event.hasModifiers(KeyEvent.META_CTRL_ON|(shell?KeyEvent.META_ALT_ON:0))) return false;
     int code=event.getKeyCode();
     String key;
     if(code>=KeyEvent.KEYCODE_A && code<=KeyEvent.KEYCODE_Z)

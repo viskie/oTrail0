@@ -70,6 +70,12 @@ public final class MainActivity extends Activity {
   private RoadControls roadControls;
   private LiveLocationContext liveContext;
   private GpsBubble liveBubble;
+  boolean shellFocused(){return debianShellView!=null && debianShellView.isShown() && debianShellView.hasFocus();}
+  @Override public boolean dispatchKeyEvent(android.view.KeyEvent event){
+    boolean shell=shellFocused();
+    if(mapMenu!=null && mapMenu.isShown() && !extensionsSwipe.visible() && mapMenu.shortcut(event,shell))return true;
+    return extensionsSwipe.shortcut(this,event,shell) || super.dispatchKeyEvent(event);
+  }
   private MapMenu mapMenu;
   private MapThemeButton mapThemeButton;
   private boolean darkMapMode;

@@ -1,5 +1,9 @@
 # Installable builds
 
+## 0.5.18 RC 1
+
+Ctrl+Plus toggles the map menu; each menu row shows its own shortcut. Ctrl+/ opens the extensions drawer. Debian Shell uses Ctrl+Alt for app actions.
+
 ## 0.5.17 RC 1
 
 Compact action shortcuts such as Save(s). USB and Bluetooth typing keyboards suppress on-screen input while Debian Shell stays available. KB 1.0.3 applies the same policy to its preview.

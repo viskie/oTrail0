@@ -235,6 +235,7 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
         android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::onBackPressed);
   }
   @Override public boolean dispatchKeyEvent(KeyEvent event) {
+    if(extensionsSwipe.shortcut(this,event,ActionShortcuts.shellActive(this)))return true;
     if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
       if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) onBackPressed();
       return true;

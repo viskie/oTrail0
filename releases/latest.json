@@ -1,8 +1,8 @@
 {
-  "versionCode": 91,
-  "versionName": "0.5.17-rc.1",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.17-rc.1-debug.apk",
-  "sha256": "f877432d70bd942dd6490b3b74f158ee4ad9e7b77958e3733c9bbfa1aa993852",
-  "sizeBytes": 44464978,
-  "notes": "Compact action shortcuts such as Save(s). USB and Bluetooth typing keyboards suppress on-screen input while Debian Shell stays available."
+  "versionCode": 92,
+  "versionName": "0.5.18-rc.1",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.18-rc.1-debug.apk",
+  "sha256": "eac9d7de103dd605f22a420d2a5e85c83f7732b39cd2ec3a3c59558aef2c5153",
+  "sizeBytes": 44470086,
+  "notes": "Ctrl+Plus toggles the map menu; each menu row shows its own shortcut. Ctrl+/ opens the extensions drawer. Debian Shell uses Ctrl+Alt for app actions."
 }

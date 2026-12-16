@@ -18,6 +18,9 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
     return extensionsSwipe.dispatch(this, event, super::dispatchTouchEvent);
   }
 
+  @Override public boolean dispatchKeyEvent(android.view.KeyEvent event){
+    return extensionsSwipe.shortcut(this,event,ActionShortcuts.shellActive(this)) || super.dispatchKeyEvent(event);
+  }
   private static ModuleV1 retainedModule;
   private static String retainedId="",retainedVersion="";
   private ModuleV1 module;private ModuleStore store;private SignedModuleCatalog.Release release;

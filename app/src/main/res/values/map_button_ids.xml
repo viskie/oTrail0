@@ -1,1 +1,1 @@
-<resources><item type="id" name="map_icon_artwork"/><item type="id" name="preserve_overlay_shape"/><item type="id" name="shortcut_exempt"/></resources>
+<resources><item type="id" name="map_icon_artwork"/><item type="id" name="preserve_overlay_shape"/><item type="id" name="shortcut_exempt"/><item type="id" name="action_shortcuts"/><item type="id" name="shortcut_owner"/><item type="id" name="extensions_drawer"/><item type="id" name="map_menu_panel"/></resources>

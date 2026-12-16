@@ -39,6 +39,7 @@ final class AppKeyboard implements Application.ActivityLifecycleCallbacks {
     }
   }
   public void onActivityCreated(Activity a,Bundle b){
+    a.getWindow().getDecorView().setTag(R.id.shortcut_owner,a);
     a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
     if(inputManager==null){
       android.content.Context app=a.getApplicationContext();

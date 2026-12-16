@@ -90,6 +90,16 @@ final class ExtensionsSwipe {
     show(a);
   }
 
+  boolean shortcut(Activity a,android.view.KeyEvent event,boolean shell){
+    int mods=android.view.KeyEvent.META_CTRL_ON|(shell?android.view.KeyEvent.META_ALT_ON:0);
+    if(!event.hasModifiers(mods))return false;
+    if(event.getKeyCode()==android.view.KeyEvent.KEYCODE_SLASH || event.getKeyCode()==android.view.KeyEvent.KEYCODE_NUMPAD_DIVIDE){
+      if(event.getAction()==android.view.KeyEvent.ACTION_DOWN && event.getRepeatCount()==0)open(a);
+      return true;
+    }
+    return shell && ActionShortcuts.shellAction(a,event);
+  }
+
   boolean visible(){return overlay!=null;}
 
   boolean dismiss(){
@@ -101,7 +111,7 @@ final class ExtensionsSwipe {
 
   private void show(Activity a){
     FrameLayout decor=(FrameLayout)a.getWindow().getDecorView();
-    overlay=new FrameLayout(a);
+    overlay=new FrameLayout(a);overlay.setId(R.id.extensions_drawer);
     shade=new View(a);shade.setBackgroundColor(0x99000000);shade.setOnClickListener(v->dismiss());
     overlay.addView(shade);
     width=Math.min(dp(a,340),Math.max(1,Math.round(decor.getWidth()*.84f)));
