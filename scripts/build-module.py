@@ -19,7 +19,7 @@ modules={'god':('GOD','mod1','in.otrail.extensions.mod1.SourceStudio',23,35),
          'sms':('SMS','mod10','in.otrail.extensions.sms.SmsModule',67,30),
          'browser':('BROWSER','mod11','in.otrail.extensions.browser.BrowserModule',53,30),
          'opay':('UPI-Pe','mod12','in.otrail.extensions.opay.OpayModule',64,30),
-         'docs':('TP','mod13','in.otrail.extensions.docs.DocsModule',85,30),
+         'docs':('TP','mod13','in.otrail.extensions.docs.DocsModule',90,30),
          'device':('Device Shell','mod15','in.otrail.extensions.device.DeviceShell',85,30),
          'shell-manager':('DEBIAN','mod3','in.otrail.extensions.mod1.DebianShell',85,35),
          'kb':('KB','mod14','in.otrail.extensions.kb.KeyboardModule',74,30)}
@@ -28,6 +28,8 @@ name,mid,entry,min_app,min_sdk=modules[args.module]
 # module DEX because a downloaded module cannot rely on host-only classes.
 libs=sorted((root/f'modules/{mid}/libs').glob('*.jar'))
 sources=list((root/f'modules/{mid}/src').rglob('*.java'))
+shared=list((root/'modules/cls/src').rglob('*.java'))
+sources.extend(shared)
 if args.module=='shell-manager':
  sources.extend(next((root/'modules/mod1/src').rglob(n)) for n in ['WordPredictor.java','ColorPickerView.java'])
 if args.module=='docs':

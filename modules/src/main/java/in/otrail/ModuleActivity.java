@@ -6,6 +6,7 @@ import android.content.pm.PackageManager;
 import android.os.*;
 import android.view.View;
 import android.widget.Button;
+import in.otrail.extensions.cls.NormalizedButton;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 import in.otrail.modules.ModuleV1;
@@ -21,6 +22,7 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
   private static String retainedId="",retainedVersion="";
   private ModuleV1 module;private ModuleStore store;private SignedModuleCatalog.Release release;
   private LinearLayout floatingBack,floatingActions;private Button floatingToggle;private boolean floatingExpanded;
+  private android.widget.FrameLayout.LayoutParams floatingParams;
   @Override public void onCreate(Bundle state){super.onCreate(state);store=new ModuleStore(this);
     try{
       String id=getIntent().getStringExtra("id"),version=store.active(id);
@@ -156,21 +158,94 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
     Button note=fabButton("✎",false);
     note.setContentDescription("Quick note");
     note.setOnClickListener(v->{collapseFloatingActions();NotesOverlay.open(this);});
+    Button home=fabButton("⌂",false);
+    home.setContentDescription("Back to map");
+    home.setOnClickListener(v->{
+      collapseFloatingActions();
+      Intent map=new Intent(this,MainActivity.class);
+      map.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+      startActivity(map);
+      finish();
+    });
     Button extensions=fabButton("☰",false);
     extensions.setContentDescription("Open extensions panel");
     extensions.setOnClickListener(v->{collapseFloatingActions();extensionsSwipe.open(this);});
     floatingActions.addView(back,fabParams(32));
     floatingActions.addView(note,fabParams(32));
+    floatingActions.addView(home,fabParams(32));
     floatingActions.addView(extensions,fabParams(32));
     floatingActions.setVisibility(View.GONE);
     floatingToggle.setClickable(true);
     floatingToggle.setOnClickListener(v->{try{if(floatingExpanded)collapseFloatingActions();else expandFloatingActions();}catch(Throwable error){android.util.Log.e("oTrail","floating actions failed",error);}});
     floatingBack.addView(floatingToggle,fabParams(34));
     floatingBack.addView(floatingActions);
-    android.widget.FrameLayout.LayoutParams params=
+    floatingParams=
         new android.widget.FrameLayout.LayoutParams(-2,-2,android.view.Gravity.TOP|android.view.Gravity.START);
-    params.leftMargin=dp(8);params.topMargin=dp(6);
-    ((android.view.ViewGroup)decor).addView(floatingBack,params);
+    restoreFloatingPosition(decor);
+    ((android.view.ViewGroup)decor).addView(floatingBack,floatingParams);
+    installFloatingDrag(decor);
+  }
+
+  /** Restore the last floating position, like the old draggable pencil. */
+  private void restoreFloatingPosition(View decor){
+    android.content.SharedPreferences prefs=getSharedPreferences("module-overlay",MODE_PRIVATE);
+    float x=prefs.getFloat("x",0f),y=prefs.getFloat("y",0.5f);
+    int width=decor.getWidth(),height=decor.getHeight();
+    if(width<=0||height<=0){
+      android.util.DisplayMetrics metrics=getResources().getDisplayMetrics();
+      width=metrics.widthPixels;height=metrics.heightPixels;
+    }
+    int size=dp(34);
+    int availableWidth=Math.max(0,width-size),availableHeight=Math.max(0,height-size);
+    floatingParams.leftMargin=Math.max(0,Math.min(availableWidth,Math.round(x*availableWidth)));
+    floatingParams.topMargin=Math.max(0,Math.min(availableHeight,Math.round(y*availableHeight)));
+  }
+
+  /** Drag the circular ... button anywhere on screen; a tap still opens the actions. */
+  private void installFloatingDrag(View decor){
+    final float[] down=new float[2];
+    final int[] start=new int[2];
+    final boolean[] moved={false};
+    final int slop=android.view.ViewConfiguration.get(this).getScaledTouchSlop();
+    floatingToggle.setOnTouchListener((view,event)->{
+      switch(event.getActionMasked()){
+        case android.view.MotionEvent.ACTION_DOWN:
+          down[0]=event.getRawX();down[1]=event.getRawY();
+          start[0]=floatingParams.leftMargin;start[1]=floatingParams.topMargin;
+          moved[0]=false;view.setPressed(true);
+          return true;
+        case android.view.MotionEvent.ACTION_MOVE:
+          float dx=event.getRawX()-down[0],dy=event.getRawY()-down[1];
+          if(!moved[0]&&Math.hypot(dx,dy)>slop)moved[0]=true;
+          if(!moved[0])return true;
+          int size=dp(34);
+          int availableWidth=Math.max(0,decor.getWidth()-size);
+          int availableHeight=Math.max(0,decor.getHeight()-size);
+          floatingParams.leftMargin=Math.max(0,Math.min(availableWidth,start[0]+Math.round(dx)));
+          floatingParams.topMargin=Math.max(0,Math.min(availableHeight,start[1]+Math.round(dy)));
+          floatingBack.setLayoutParams(floatingParams);
+          return true;
+        case android.view.MotionEvent.ACTION_UP:
+          view.setPressed(false);
+          if(!moved[0])view.performClick();
+          else saveFloatingPosition(decor);
+          return true;
+        case android.view.MotionEvent.ACTION_CANCEL:
+          view.setPressed(false);
+          return true;
+        default:return true;
+      }
+    });
+  }
+
+  private void saveFloatingPosition(View decor){
+    int size=dp(34);
+    int availableWidth=Math.max(1,decor.getWidth()-size);
+    int availableHeight=Math.max(1,decor.getHeight()-size);
+    getSharedPreferences("module-overlay",MODE_PRIVATE).edit()
+        .putFloat("x",Math.max(0f,Math.min(1f,floatingParams.leftMargin/(float)availableWidth)))
+        .putFloat("y",Math.max(0f,Math.min(1f,floatingParams.topMargin/(float)availableHeight)))
+        .apply();
   }
   private void expandFloatingActions(){
     if(floatingActions==null)return;
@@ -182,22 +257,21 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
     floatingExpanded=false;
     if(floatingActions!=null)floatingActions.setVisibility(View.GONE);
   }
-  private Button fabButton(String text,boolean primary){
-    Button button=new Button(this);
+  private Button fabButton(String text,final boolean primary){
+    NormalizedButton button=new NormalizedButton(this) {
+      @Override protected int backgroundColor(){return 0xeb102126;}
+      @Override protected int strokeColor(){return primary?0xff42e2da:0xff2f9d99;}
+      @Override protected int strokeWidthDp(){return primary?2:1;}
+      @Override protected int textColor(){return 0xff80fff4;}
+      @Override protected float textSizeSp(){return primary?13:12;}
+      @Override protected float elevationDp(){return 6;}
+      @Override protected android.graphics.drawable.Drawable background(boolean oval,boolean ripple){
+        return ovalFrame();
+      }
+    };
     button.setText(text);
-    button.setTextSize(primary?13:12);
-    button.setTextColor(0xff80fff4);
-    button.setAllCaps(false);
-    button.setMinWidth(0);button.setMinimumWidth(0);button.setMinHeight(0);button.setMinimumHeight(0);
-    button.setPadding(0,0,0,0);
-    button.setBackgroundTintList(null);
     button.setTag(R.id.preserve_overlay_shape,Boolean.TRUE);
-    android.graphics.drawable.GradientDrawable frame=new android.graphics.drawable.GradientDrawable();
-    frame.setColor(0xeb102126);
-    frame.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-    frame.setStroke(dp(primary?2:1),primary?0xff42e2da:0xff2f9d99);
-    button.setBackground(frame);
-    button.setElevation(dp(6));
+    button.applyStyle(in.otrail.UiConfig.STYLE_BUTTON_FAB);
     return button;
   }
   private LinearLayout.LayoutParams fabParams(int size){
@@ -209,7 +283,7 @@ public final class ModuleActivity extends Activity implements ModuleV1.Host {
     if(floatingBack==null)return;
     View parent=(View)floatingBack.getParent();
     if(parent instanceof android.view.ViewGroup)((android.view.ViewGroup)parent).removeView(floatingBack);
-    floatingBack=null;floatingActions=null;floatingToggle=null;floatingExpanded=false;
+    floatingBack=null;floatingActions=null;floatingToggle=null;floatingParams=null;floatingExpanded=false;
   }
   private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
   @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus); if(focus)extensionsSwipe.installEdge(this);if(focus){getWindow().setDecorFitsSystemWindows(false);android.view.WindowInsetsController controller=getWindow().getDecorView().getWindowInsetsController();if(controller!=null){controller.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);controller.hide(android.view.WindowInsets.Type.systemBars());}}}

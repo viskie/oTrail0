@@ -1,5 +1,7 @@
 package in.otrail.extensions.sms;
 
+import in.otrail.extensions.cls.NormalizedButton;
+
 import android.Manifest;
 import android.app.Activity;
 import android.content.ContentResolver;
@@ -689,7 +691,7 @@ public final class SmsModule implements ModuleV1 {
   }
 
   private Button chip(String text, Runnable action) {
-    Button button = new Button(activity);
+    Button button = new NormalizedButton(activity);
     button.setText(text);
     button.setTextSize(10);
     button.setTextColor(TEXT);

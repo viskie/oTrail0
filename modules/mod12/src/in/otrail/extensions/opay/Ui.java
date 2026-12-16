@@ -1,5 +1,7 @@
 package in.otrail.extensions.opay;
 
+import in.otrail.extensions.cls.NormalizedButton;
+
 import android.app.Activity;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -76,7 +78,7 @@ final class Ui {
   }
 
   static Button button(Activity activity, String text, Runnable action) {
-    Button button = new Button(activity);
+    Button button = new NormalizedButton(activity);
     button.setText(text);
     button.setTextSize(10);
     button.setTextColor(TEXT);

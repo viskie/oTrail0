@@ -1,5 +1,7 @@
 package in.otrail.extensions.device;
 
+import in.otrail.extensions.cls.NormalizedButton;
+
 import android.app.Activity;
 import android.content.*;
 import android.net.*;
@@ -22,13 +24,13 @@ public final class DeviceShell implements ModuleV1,DeviceShellV1 {
   public View create(Activity a,Host host){
     owner=a;LinearLayout panel=new LinearLayout(a);panel.setOrientation(1);
     status=new TextView(a);panel.addView(status);resume();
-    Button storage=new Button(a);storage.setText("Manage shared storage access");panel.addView(storage);
+    Button storage=new NormalizedButton(a);storage.setText("Manage shared storage access");panel.addView(storage);
     storage.setOnClickListener(v->{
       a.getPreferences(0).edit().putBoolean("deviceStorageAsked",true).apply();
       try{a.startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse("package:"+a.getPackageName())));}
       catch(ActivityNotFoundException e){Toast.makeText(a,"Storage settings unavailable",Toast.LENGTH_LONG).show();}
     });
-    Button open=new Button(a);open.setText("Open shell manager");panel.addView(open);
+    Button open=new NormalizedButton(a);open.setText("Open shell manager");panel.addView(open);
     open.setOnClickListener(v->{
       try{
         if(host.moduleVersion("mod3").isEmpty())throw new IOException("Activate shell manager 2.2.0 or newer");

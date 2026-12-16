@@ -8,6 +8,7 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.view.*;
 import android.widget.*;
+import in.otrail.extensions.cls.NormalizedButton;
 import java.util.ArrayList;
 
 /** Embeds a separate existing ModuleActivity per pane, preserving each module's Host identity. */
@@ -93,13 +94,13 @@ public final class ModuleWorkspaceActivity extends ActivityGroup {
       heading.setOnClickListener(v -> {if(dismissKeyboard!=null)dismissKeyboard.run();focus(panes.indexOf(pane));});
       LinearLayout caption = new LinearLayout(this);
       if(i==0){
-        Button exit = new Button(this);
+        Button exit = new NormalizedButton(this);
         exit.setText("←"); exit.setPadding(0,0,0,0);
         exit.setContentDescription("Return to modules"); exit.setOnClickListener(v->finish());
         caption.addView(exit,new LinearLayout.LayoutParams(dp(40),-1));
       }
       heading.setOnLongClickListener(v->{java.util.Arrays.fill(currentShares(),1f);layoutPanes();return true;});
-      Button close = new Button(this);
+      Button close = new NormalizedButton(this);
       close.setText("×"); close.setPadding(0,0,0,0);
       close.setContentDescription("Close section " + names[i]);
       close.setOnClickListener(v -> closePane(panes.indexOf(pane)));

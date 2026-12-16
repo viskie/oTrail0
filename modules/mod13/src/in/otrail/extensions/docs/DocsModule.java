@@ -36,6 +36,9 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import in.otrail.extensions.cls.KbControls;
+import in.otrail.extensions.cls.NormalizedButton;
+import in.otrail.modules.KeyboardState;
 import in.otrail.modules.ModuleV1;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -87,8 +90,6 @@ public final class DocsModule implements ModuleV1 {
   private TextView gutter, status, title, badge, dirtyDot, findCount, homeEmpty;
   private Field input;
   private EditText findInput, replaceInput;
-  private Button boldButton, italicButton, underlineButton, h1Button, h2Button, h3Button,
-      bulletButton, wrapButton;
 
   private String mode = "code";
   private String language = "PLAIN";
@@ -179,7 +180,8 @@ public final class DocsModule implements ModuleV1 {
   private boolean keyboardUnavailable;
   private void updateKeyboard() {
     if (overlay == null) return;
-    boolean show = prefs().getBoolean("floatingKeys",false);
+    boolean hardware = KeyboardState.hardwareKeyboard(activity);
+    boolean show = prefs().getBoolean("floatingKeys",false) && !hardware;
     if (!show && floatingKeys != null) {
       overlay.removeView(floatingKeys);
       floatingKeys = null;
@@ -250,8 +252,9 @@ public final class DocsModule implements ModuleV1 {
     if(activity==null||shellLayout==null)return;
     boolean wide=landscape();
     // The floating keyboard replaces the stock soft keyboard, so it must not open below.
-    boolean floating=prefs().getBoolean("floatingKeys",false);
-    boolean blockIme=wide||floating;
+    boolean hardware=KeyboardState.hardwareKeyboard(activity);
+    boolean floating=prefs().getBoolean("floatingKeys",false)&&!hardware;
+    boolean blockIme=wide||floating||hardware;
     for(EditText field:new EditText[]{input,findInput,replaceInput})if(field!=null)field.setShowSoftInputOnFocus(!blockIme);
     if(blockIme){
       android.view.inputmethod.InputMethodManager ime=activity.getSystemService(android.view.inputmethod.InputMethodManager.class);
@@ -518,8 +521,8 @@ public final class DocsModule implements ModuleV1 {
     badge = label("CODE", 9, ACCENT);
     badge.setPadding(dp(6), dp(3), dp(6), dp(3));
     header.addView(badge);
-    header.addView(chip("SAVE", () -> save(false)),
-        new LinearLayout.LayoutParams(dp(48), dp(32)));
+    header.addView(chip(KbControls.label(KbControls.SAVE, "SAVE"), () -> save(false)),
+        new LinearLayout.LayoutParams(dp(80), dp(32)));
     header.addView(chip("⋮", this::openMenu), new LinearLayout.LayoutParams(dp(32), dp(32)));
     root.addView(header, margin(0, 0, 0, 2));
 
@@ -533,6 +536,7 @@ public final class DocsModule implements ModuleV1 {
     toolHolder.addView(codeTools, new LinearLayout.LayoutParams(-2, -2));
     toolScroll.addView(toolHolder, new HorizontalScrollView.LayoutParams(-2, -2));
     root.addView(toolScroll, new LinearLayout.LayoutParams(-1, -2));
+
 
     findBar = buildFindBar();
     root.addView(findBar, new LinearLayout.LayoutParams(-1, -2));
@@ -589,7 +593,15 @@ public final class DocsModule implements ModuleV1 {
       if (gutterScroll != null) gutterScroll.scrollTo(0, scrollY);
     });
     input.setOnKeyListener((view, keyCode, event) -> {
-      if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_TAB
+      if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+      if (event.isCtrlPressed() && keyCode >= KeyEvent.KEYCODE_A && keyCode <= KeyEvent.KEYCODE_Z) {
+        String command = KbControls.commandForKey(keyCode);
+        if (command != null) {
+          execute(command);
+          return true;
+        }
+      }
+      if (keyCode == KeyEvent.KEYCODE_TAB
           && "code".equals(mode)) {
         if (input.getSelectionStart() != input.getSelectionEnd() || event.isShiftPressed()) {
           indent(event.isShiftPressed());
@@ -605,6 +617,12 @@ public final class DocsModule implements ModuleV1 {
     contentRow.addView(input, new LinearLayout.LayoutParams(0, -1, 1));
     root.addView(contentRow, new LinearLayout.LayoutParams(-1, 0, 1f));
 
+    // Ctrl+letter shortcuts for every editor command. The chip shows the key used on it.
+    KbControls.addRow(activity, root, this::execute, KbControls.UNDO, KbControls.REDO,
+        KbControls.INDENT, KbControls.OUTDENT, KbControls.COMMENT, KbControls.FIND,
+        KbControls.WRAP, KbControls.LANGUAGE, KbControls.SAVE, KbControls.NEW_DOCX,
+        KbControls.NEW_SOURCE, KbControls.OPEN_FILE);
+
     status = label("", 9, MUTED);
     status.setSingleLine(true);
     status.setEllipsize(TextUtils.TruncateAt.END);
@@ -617,22 +635,22 @@ public final class DocsModule implements ModuleV1 {
   private LinearLayout buildDocTools() {
     LinearLayout tools = new LinearLayout(activity);
     tools.setOrientation(LinearLayout.HORIZONTAL);
-    tools.addView(chip("UNDO", this::undo), chipParams());
-    tools.addView(chip("REDO", this::redo), chipParams());
-    boldButton = chip("B", () -> toggleStyle(Typeface.BOLD), false);
-    italicButton = chip("I", () -> toggleStyle(Typeface.ITALIC), false);
-    underlineButton = chip("U", this::toggleUnderline, false);
+    tools.addView(chip(KbControls.label(KbControls.UNDO, "UNDO"), this::undo), chipParams());
+    tools.addView(chip(KbControls.label(KbControls.REDO, "REDO"), this::redo), chipParams());
+    Button boldButton = chip("B", () -> toggleStyle(Typeface.BOLD), false);
+    Button italicButton = chip("I", () -> toggleStyle(Typeface.ITALIC), false);
+    Button underlineButton = chip("U", this::toggleUnderline, false);
     tools.addView(boldButton, chipParams());
     tools.addView(italicButton, chipParams());
     tools.addView(underlineButton, chipParams());
-    h1Button = chip("H1", () -> applyHeading(1), false);
-    h2Button = chip("H2", () -> applyHeading(2), false);
-    h3Button = chip("H3", () -> applyHeading(3), false);
+    Button h1Button = chip("H1", () -> applyHeading(1), false);
+        Button h2Button = chip("H2", () -> applyHeading(2), false);
+        Button h3Button = chip("H3", () -> applyHeading(3), false);
     tools.addView(h1Button, chipParams());
     tools.addView(h2Button, chipParams());
     tools.addView(h3Button, chipParams());
     tools.addView(chip("BODY", () -> applyHeading(0)), chipParams());
-    bulletButton = chip("• LIST", this::toggleBullet, false);
+    Button bulletButton = chip("• LIST", this::toggleBullet, false);
     tools.addView(bulletButton, chipParams());
     tools.addView(chip("LEFT", () -> applyAlignment(Layout.Alignment.ALIGN_NORMAL)), chipParams());
     tools.addView(chip("CENTER", () -> applyAlignment(Layout.Alignment.ALIGN_CENTER)),
@@ -640,22 +658,22 @@ public final class DocsModule implements ModuleV1 {
     tools.addView(chip("RIGHT", () -> applyAlignment(Layout.Alignment.ALIGN_OPPOSITE)),
         chipParams());
     tools.addView(chip("CLEAR", this::clearFormatting), chipParams());
-    tools.addView(chip("FIND", this::showFind), chipParams());
+    tools.addView(chip(KbControls.label(KbControls.FIND, "FIND"), this::showFind), chipParams());
     return tools;
   }
 
   private LinearLayout buildCodeTools() {
     LinearLayout tools = new LinearLayout(activity);
     tools.setOrientation(LinearLayout.HORIZONTAL);
-    tools.addView(chip("UNDO", this::undo), chipParams());
-    tools.addView(chip("REDO", this::redo), chipParams());
-    tools.addView(chip("INDENT", () -> indent(false)), chipParams());
-    tools.addView(chip("OUTDENT", () -> indent(true)), chipParams());
-    tools.addView(chip("COMMENT", this::toggleComment), chipParams());
-    tools.addView(chip("FIND", this::showFind), chipParams());
-    wrapButton = chip("WRAP", this::toggleWrap);
+    tools.addView(chip(KbControls.label(KbControls.UNDO, "UNDO"), this::undo), chipParams());
+    tools.addView(chip(KbControls.label(KbControls.REDO, "REDO"), this::redo), chipParams());
+    tools.addView(chip(KbControls.label(KbControls.INDENT, "INDENT"), () -> indent(false)), chipParams());
+    tools.addView(chip(KbControls.label(KbControls.OUTDENT, "OUTDENT"), () -> indent(true)), chipParams());
+    tools.addView(chip(KbControls.label(KbControls.COMMENT, "COMMENT"), this::toggleComment), chipParams());
+    tools.addView(chip(KbControls.label(KbControls.FIND, "FIND"), this::showFind), chipParams());
+    Button wrapButton = chip(KbControls.label(KbControls.WRAP, "WRAP"), this::toggleWrap);
     tools.addView(wrapButton, chipParams());
-    tools.addView(chip("LANGUAGE", this::chooseLanguage), chipParams());
+    tools.addView(chip(KbControls.label(KbControls.LANGUAGE, "LANGUAGE"), this::chooseLanguage), chipParams());
     return tools;
   }
 
@@ -917,6 +935,26 @@ public final class DocsModule implements ModuleV1 {
     if ("code".equals(newMode)) scheduleHighlight(0);
     if (uriString != null) addRecent(uriString, displayName, newMode,
         "code".equals(newMode) ? language : "");
+  }
+
+  private void execute(String command) {
+    if (input == null || activity == null) return;
+    if (KbControls.UNDO.equals(command)) { undo(); return; }
+    if (KbControls.REDO.equals(command)) { redo(); return; }
+    if (KbControls.INDENT.equals(command)) { indent(false); return; }
+    if (KbControls.OUTDENT.equals(command)) { indent(true); return; }
+    if (KbControls.COMMENT.equals(command)) { toggleComment(); return; }
+    if (KbControls.FIND.equals(command)) { showFind(); return; }
+    if (KbControls.WRAP.equals(command)) { toggleWrap(); return; }
+    if (KbControls.LANGUAGE.equals(command)) { chooseLanguage(); return; }
+    if (KbControls.SAVE.equals(command)) { save(false); return; }
+    if (KbControls.SAVE_AS.equals(command)) { save(true); return; }
+    if (KbControls.NEW_DOCX.equals(command)) { newDocx(); return; }
+    if (KbControls.NEW_FILE.equals(command)) { newDocx(); return; }
+    if (KbControls.NEW_SOURCE.equals(command)) { newSource(); return; }
+    if (KbControls.OPEN_FILE.equals(command)) { openFile(); return; }
+    if (KbControls.QUICK_NOTE.equals(command)) { quickNote(); return; }
+    toast("Unknown command " + command);
   }
 
   private void setMode(String newMode, String newLanguage) {
@@ -1262,17 +1300,7 @@ public final class DocsModule implements ModuleV1 {
   }
 
   private void refreshFormatButtons() {
-    if (input == null || !"docx".equals(mode) || boldButton == null) return;
-    int start = Math.min(input.getSelectionStart(), input.getSelectionEnd());
-    int end = Math.max(input.getSelectionStart(), input.getSelectionEnd());
-    tint(boldButton, isCoveredByStyle(input.getText(), start, end, Typeface.BOLD));
-    tint(italicButton, isCoveredByStyle(input.getText(), start, end, Typeface.ITALIC));
-    tint(underlineButton, isCoveredBy(text(), start, end, UnderlineSpan.class));
-    int heading = headingAt(text(), start, end);
-    tint(h1Button, heading == 1);
-    tint(h2Button, heading == 2);
-    tint(h3Button, heading == 3);
-    tint(bulletButton, hasParagraphSpan(text(), start, end, BulletSpan.class));
+    if (input == null || !"docx".equals(mode)) return;
   }
 
   private static void tint(Button button, boolean active) {
@@ -1448,10 +1476,7 @@ public final class DocsModule implements ModuleV1 {
   private void toggleWrap() {
     wrap = !wrap;
     if ("code".equals(mode)) input.setHorizontallyScrolling(!wrap);
-    if (wrapButton != null) {
-      wrapButton.setText(wrap ? "WRAP" : "NOWRAP");
-      tint(wrapButton, !wrap);
-    }
+    // The WRAP chip follows the state when the row is built; the Ctrl+W key runs the same action.
     updateStatus();
   }
 
@@ -2016,19 +2041,22 @@ public final class DocsModule implements ModuleV1 {
     return chip(text, action, true);
   }
 
+  /** A chip that carries the Ctrl+shortcut code the same class shows. */
+  private Button keyChip(String command, Runnable action) {
+    Button button = KbControls.chip(activity, command, action);
+    button.setTypeface(Typeface.MONOSPACE);
+    return button;
+  }
+
   private Button chip(String text, Runnable action, boolean monospace) {
-    Button button = new Button(activity);
+    NormalizedButton button = new NormalizedButton(activity) {
+      @Override protected int backgroundColor() { return SURFACE_ALT; }
+      @Override protected int strokeColor() { return BORDER; }
+      @Override protected int cornerRadiusDp() { return 6; }
+      @Override protected int textColor() { return TEXT; }
+    };
     button.setText(text);
-    button.setTextSize(9);
-    button.setTextColor(TEXT);
-    button.setAllCaps(false);
-    button.setSingleLine(true);
-    button.setMinHeight(0);
-    button.setMinimumHeight(0);
-    button.setMinWidth(0);
-    button.setMinimumWidth(0);
-    button.setPadding(dp(4), 0, dp(4), 0);
-    button.setBackground(panel(SURFACE_ALT, BORDER, 6));
+    button.applyStyle(in.otrail.UiConfig.STYLE_BUTTON_CHIP);
     if (monospace) button.setTypeface(Typeface.MONOSPACE);
     button.setOnClickListener(view -> action.run());
     return button;

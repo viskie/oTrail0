@@ -7,6 +7,7 @@ import android.view.inputmethod.*;
 import android.view.inspector.WindowInspector;
 import android.webkit.WebView;
 import android.widget.*;
+import in.otrail.modules.KeyboardState;
 import in.otrail.modules.KeyboardV1;
 import java.util.*;
 
@@ -32,7 +33,10 @@ final class AppKeyboard implements Application.ActivityLifecycleCallbacks {
       dock.update();
     }
   }
-  public void onActivityCreated(Activity a,Bundle b){a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);}
+  public void onActivityCreated(Activity a,Bundle b){
+    a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
+    KeyboardState.metric(a);
+  }
   public void onActivityResumed(Activity a){schedule();a.getWindow().getDecorView().post(this::schedule);}
   public void onActivityPaused(Activity a){}
   public void onActivityStarted(Activity a){}
@@ -51,6 +55,13 @@ final class AppKeyboard implements Application.ActivityLifecycleCallbacks {
     Dock(FrameLayout root,FrameLayout content){this.root=root;this.content=content;}
     void update(){
       if(!root.hasWindowFocus())return;
+      if(KeyboardState.hardwareKeyboard(root.getContext())) {
+        KeyboardState.metric(root.getContext());
+        InputMethodManager ime=root.getContext().getSystemService(InputMethodManager.class);
+        if(ime!=null)ime.hideSoftInputFromWindow(root.getWindowToken(),0);
+        hide();
+        return;
+      }
       View focus=root.findFocus();
       if(focus instanceof EditText text){
         // Some screens already provide an embedded terminal/preview keyboard.

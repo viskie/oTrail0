@@ -1,5 +1,7 @@
 package in.otrail.extensions.phone;
 
+import in.otrail.extensions.cls.NormalizedButton;
+
 import android.Manifest;
 import android.app.Activity;
 import android.content.ContentResolver;
@@ -598,7 +600,7 @@ public final class PhoneModule implements ModuleV1 {
   // ---------------------------------------------------------------- widgets
 
   private Button key(String digit, String letters) {
-    Button button = new Button(activity);
+    Button button = new NormalizedButton(activity);
     button.setText(letters.isEmpty() ? digit : digit + "\n" + letters);
     button.setAllCaps(false);
     button.setTextSize(letters.isEmpty() ? 20 : 15);
@@ -614,7 +616,7 @@ public final class PhoneModule implements ModuleV1 {
   }
 
   private Button chip(String text, Runnable action) {
-    Button button = new Button(activity);
+    Button button = new NormalizedButton(activity);
     button.setText(text);
     button.setTextSize(10);
     button.setTextColor(TEXT);

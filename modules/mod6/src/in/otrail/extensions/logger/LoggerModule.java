@@ -1,5 +1,7 @@
 package in.otrail.extensions.logger;
 
+import in.otrail.extensions.cls.NormalizedButton;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -267,7 +269,7 @@ public final class LoggerModule implements ModuleV1 {
   }
 
   private Button chip(String text, Runnable action) {
-    Button button = new Button(activity);
+    Button button = new NormalizedButton(activity);
     button.setText(text);
     button.setTextSize(9);
     button.setTextColor(UiConfig.MODULE_TEXT);

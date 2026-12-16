@@ -1,5 +1,7 @@
 package in.otrail.extensions.pop3;
 
+import in.otrail.extensions.cls.NormalizedButton;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -729,7 +731,7 @@ public final class Pop3Module implements ModuleV1 {
   }
 
   private Button chip(String text, Runnable action) {
-    Button button = new Button(activity);
+    Button button = new NormalizedButton(activity);
     button.setBackgroundTintList(null);
     button.setStateListAnimator(null);
     button.setText(text);

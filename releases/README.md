@@ -1,5 +1,9 @@
 # Installable builds
 
+## 0.5.16
+
+Adds the shared cls button and keyboard controls, blocks on-screen keyboards when a physical or Bluetooth keyboard is connected, and makes the module actions button draggable with a new map button. Updates modules to use the shared button class.
+
 ## 0.5.15
 
 FILES 1.4.2 fixes copy, paste and row action buttons that did not respond, blocks unsafe cross-server SFTP paste, and adds status feedback. The floating module actions button is more reliable.

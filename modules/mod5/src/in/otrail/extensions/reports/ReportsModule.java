@@ -1,5 +1,7 @@
 package in.otrail.extensions.reports;
 
+import in.otrail.extensions.cls.NormalizedButton;
+
 import android.app.Activity;
 import android.app.DatePickerDialog;
 import android.content.Intent;
@@ -68,7 +70,7 @@ public final class ReportsModule implements ModuleV1 {
   }
 
   private Button button(String value) {
-    Button b = new Button(activity);
+    Button b = new NormalizedButton(activity);
     b.setText(value);
     b.setTextSize(13);
     b.setAllCaps(false);

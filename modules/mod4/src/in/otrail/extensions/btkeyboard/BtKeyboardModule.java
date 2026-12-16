@@ -1,5 +1,7 @@
 package in.otrail.extensions.btkeyboard;
 
+import in.otrail.extensions.cls.NormalizedButton;
+
 import android.Manifest;
 import android.app.Activity;
 import android.bluetooth.BluetoothAdapter;
@@ -736,7 +738,7 @@ public final class BtKeyboardModule implements ModuleV1 {
   }
 
   private Button cyberKey(String text, int usage, boolean keyboard) {
-    Button button = new Button(activity);
+    Button button = new NormalizedButton(activity);
     // The host button style supplies a tint that otherwise recolors our keycap drawable.
     button.setBackgroundTintList(null);
     button.setStateListAnimator(null);
@@ -874,7 +876,7 @@ public final class BtKeyboardModule implements ModuleV1 {
   }
 
   private Button cyberSideButton(String text, Runnable action) {
-    Button button = new Button(activity);
+    Button button = new NormalizedButton(activity);
     button.setText(text);
     button.setTextSize(12);
     button.setTextColor(0xff333333);
@@ -1319,7 +1321,7 @@ public final class BtKeyboardModule implements ModuleV1 {
   }
 
   private Button chip(String text, Runnable action) {
-    Button button = new Button(activity);
+    Button button = new NormalizedButton(activity);
     button.setText(text);
     button.setTextSize(9);
     button.setTextColor(UiConfig.MODULE_TEXT);

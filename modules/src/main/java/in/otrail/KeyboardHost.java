@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.view.View;
 import android.widget.EditText;
+import in.otrail.modules.KeyboardState;
 import in.otrail.modules.KeyboardV1;
 import in.otrail.modules.ModuleV1;
 import java.io.IOException;
@@ -30,6 +31,10 @@ final class KeyboardHost {
   }
 
   static View create(Context context,KeyboardV1.Target target)throws Exception{
+    if(KeyboardState.hardwareKeyboard(context)){
+      KeyboardState.metric(context);
+      throw new IOException("Hardware keyboard connected");
+    }
     KeyboardV1 keyboard=load(context);
     View view=keyboard.createKeyboard(context,target);
     if(view==null){
@@ -56,6 +61,14 @@ final class KeyboardHost {
    */
   static View attach(Activity activity, EditText field, android.view.ViewGroup container) {
     if (activity == null || field == null) return null;
+    if (KeyboardState.hardwareKeyboard(activity)) {
+      KeyboardState.metric(activity);
+      field.setShowSoftInputOnFocus(false);
+      android.view.inputmethod.InputMethodManager ime =
+          activity.getSystemService(android.view.inputmethod.InputMethodManager.class);
+      if (ime != null) ime.hideSoftInputFromWindow(field.getWindowToken(), 0);
+      return null;
+    }
     try {
       View keyboard = create(activity, new KeyboardV1.Target() {
         public void text(String value) {

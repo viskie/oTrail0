@@ -22,6 +22,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import in.otrail.UiConfig;
+import in.otrail.extensions.cls.NormalizedButton;
 import in.otrail.modules.KeyboardV1;
 import in.otrail.modules.ModuleV1;
 import java.util.ArrayList;
@@ -208,31 +209,28 @@ public final class KeyboardModule implements ModuleV1,KeyboardV1 {
     rows.addView(row,new LinearLayout.LayoutParams(-1,dp(context,ROW_HEIGHT_DP)));
   }
 
-  private void key(LinearLayout row,String label,float weight,int kind,Runnable action){
-    Button key=new Button(context);
-    key.setText(label);
-    key.setAllCaps(false);
-    key.setSingleLine(true);
-    key.setGravity(Gravity.CENTER);
-    key.setTextSize(11);
-    key.setTextColor(kind==KEY_MOD?UiConfig.MODULE_TEXT:0xff000000);
-    key.setTypeface(Typeface.create(UiConfig.BODY_FONT,Typeface.BOLD));
-    key.setIncludeFontPadding(false);
-    key.setStateListAnimator(null);
-    key.setMinHeight(0);key.setMinimumHeight(0);key.setMinWidth(0);key.setMinimumWidth(0);
-    key.setPadding(0,0,0,0);
-    key.setBackgroundTintList(null);
+  /** One key. A subclass of the shared button class keeps the compact key look. */
+  private final class KeyButton extends NormalizedButton {
+    final int kind;
+    KeyButton(String label,int kind,Runnable action){
+      super(context);
+      this.kind=kind;
+      setText(label);
+      setOnClickListener(view->action.run());
+      applyStyle(UiConfig.STYLE_BUTTON_KEY);
+    }
+    @Override protected int backgroundColor(){return keyColor(kind);}
+    @Override protected int strokeColor(){return kind==KEY_NORMAL?UiConfig.MODULE_DIVIDER:keyColor(kind);}
+    @Override protected int cornerRadiusDp(){return 5;}
+    @Override protected int textColor(){return kind==KEY_MOD?UiConfig.MODULE_TEXT:0xff000000;}
+    @Override protected float textSizeSp(){return 11;}
+    @Override protected boolean ripple(){return true;}
+    @Override protected int rippleColor(){return kind==KEY_NORMAL?0x33000000:0x55ffffff;}
+  }
 
-    int fill=keyColor(kind);
-    GradientDrawable frame=new GradientDrawable();
-    frame.setColor(fill);
-    frame.setCornerRadius(dp(context,5));
-    frame.setStroke(dp(context,1),kind==KEY_NORMAL?UiConfig.MODULE_DIVIDER:fill);
-    key.setBackground(new RippleDrawable(
-        android.content.res.ColorStateList.valueOf(kind==KEY_NORMAL?0x33000000:0x55ffffff),
-        frame,null));
-    key.setSoundEffectsEnabled(false);
-    key.setOnClickListener(view->action.run());
+  private void key(LinearLayout row,String label,float weight,int kind,Runnable action){
+    NormalizedButton key=new KeyButton(label,kind,action);
+    key.setSingleLine(true);
     LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-1,weight);
     params.setMargins(dp(context,1),dp(context,1),dp(context,1),dp(context,1));
     row.addView(key,params);
@@ -342,16 +340,19 @@ public final class KeyboardModule implements ModuleV1,KeyboardV1 {
   }
 
   private Button button(Activity activity,String text,Runnable action){
-    Button button=new Button(activity);
+    NormalizedButton button=new NormalizedButton(activity) {
+      @Override protected void style(int code){
+        setTextSize(12);
+        setTextColor(UiConfig.MODULE_TEXT);
+        GradientDrawable frame=new GradientDrawable();
+        frame.setColor(UiConfig.MODULE_SURFACE_ALT);
+        frame.setCornerRadius(dp(getContext(),7));
+        frame.setStroke(dp(getContext(),1),UiConfig.MODULE_ACCENT);
+        setBackground(frame);
+      }
+    };
     button.setText(text);
-    button.setAllCaps(false);
-    button.setTextColor(UiConfig.MODULE_TEXT);
-    button.setTextSize(12);
-    GradientDrawable frame=new GradientDrawable();
-    frame.setColor(UiConfig.MODULE_SURFACE_ALT);
-    frame.setCornerRadius(dp(activity,7));
-    frame.setStroke(dp(activity,1),UiConfig.MODULE_ACCENT);
-    button.setBackground(frame);
+    button.applyStyle(UiConfig.STYLE_BUTTON_CHIP);
     button.setOnClickListener(v->action.run());
     return button;
   }

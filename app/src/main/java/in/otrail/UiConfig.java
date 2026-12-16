@@ -583,6 +583,12 @@ public class UiConfig {
       MODULE_TAB_HEIGHT_DP=34,
       MODULE_KEY_HEIGHT_DP=32,
       MODULE_INPUT_HEIGHT_DP=40;
+  // Serialized button style codes shared by the host chrome and downloaded modules.
+  public static final int STYLE_BUTTON_DEFAULT=0,
+      STYLE_BUTTON_CHIP=1,
+      STYLE_BUTTON_KEY=2,
+      STYLE_BUTTON_FAB=3,
+      STYLE_BUTTON_OVAL=4;
   public static final int TERMINAL_TEXT_SIZE_SP=13,
       EDITOR_TEXT_SIZE_SP=14,
       MODULE_LABEL_SIZE_SP=11,

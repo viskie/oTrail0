@@ -7,6 +7,7 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.TextView;
+import in.otrail.modules.KeyboardState;
 import in.otrail.modules.KeyboardV1;
 
 /**
@@ -36,8 +37,14 @@ public final class KeyboardImeService extends InputMethodService implements Keyb
     return false;
   }
 
+  @Override public boolean onEvaluateInputViewShown(){
+    if (KeyboardState.hardwareKeyboard(this)) return false;
+    return super.onEvaluateInputViewShown();
+  }
+
   @Override public void onStartInputView(EditorInfo info,boolean restarting){
     super.onStartInputView(info,restarting);
+    if (KeyboardState.hardwareKeyboard(this)) { hideWindow(); return; }
     if (retryModule) setInputView(onCreateInputView());
     setCandidatesViewShown(false);
   }

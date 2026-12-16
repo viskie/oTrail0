@@ -1,5 +1,7 @@
 package in.otrail.extensions.cam;
 
+import in.otrail.extensions.cls.NormalizedButton;
+
 import android.Manifest;
 import android.app.*;
 import android.content.*;
@@ -34,7 +36,7 @@ public final class CameraModule implements ModuleV1 {
   private SharedPreferences prefs(){return a.getSharedPreferences("mod2_cam",0);}
   private int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
   private TextView label(String text,int size){TextView t=new TextView(a);t.setText(text);t.setTextColor(0xff40e0d0);t.setTextSize(size);t.setPadding(dp(8),dp(5),dp(8),dp(5));return t;}
-  private Button button(String text,Runnable action){Button b=new Button(a);b.setText(text);in.otrail.AppStyle.button(b);b.setMinWidth(0);b.setPadding(dp(5),0,dp(5),0);b.setOnClickListener(v->action.run());return b;}
+  private Button button(String text,Runnable action){Button b=new NormalizedButton(a);b.setText(text);in.otrail.AppStyle.button(b);b.setMinWidth(0);b.setPadding(dp(5),0,dp(5),0);b.setOnClickListener(v->action.run());return b;}
   private LinearLayout column(){LinearLayout l=new LinearLayout(a);l.setOrientation(1);return l;}
   private void buttons(LinearLayout parent,Button... buttons){LinearLayout row=null;int col=0;for(Button b:buttons){if(row==null||col==3){row=new LinearLayout(a);parent.addView(row,new LinearLayout.LayoutParams(-1,-2));col=0;}LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(48),1);p.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(b,p);col++;}if(row!=null)while(col++<3)row.addView(new View(a),new LinearLayout.LayoutParams(0,dp(48),1));}
   private void ui(Runnable r){main.post(()->{if(!closed&&!a.isDestroyed())r.run();});}

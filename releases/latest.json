@@ -1,8 +1,8 @@
 {
-  "versionCode": 89,
-  "versionName": "0.5.15-rc.1",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.15-rc.1-debug.apk",
-  "sha256": "bde3dcf8937da3e2b00ad6809176fd1f29636c15764fd7f4706aafc3bbd51190",
-  "sizeBytes": 43527464,
-  "notes": "Fixes FILES copy, paste and row action buttons that did not respond, blocks unsafe cross-server SFTP paste, and adds status feedback. Includes FILES 1.4.2."
+  "versionCode": 90,
+  "versionName": "0.5.16-rc.1",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.16-rc.1-debug.apk",
+  "sha256": "c677f76943f52972e4ed7e6544b4407c9b3a69489f2dda830bcc66cb7b2321df",
+  "sizeBytes": 43545319,
+  "notes": "Shared cls button and keyboard controls, hardware keyboard blocks on-screen keyboards, draggable module actions with a map button, and refreshed module archives."
 }
