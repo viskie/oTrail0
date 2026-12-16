@@ -22,7 +22,7 @@ modules={'god':('GOD','mod1','in.otrail.extensions.mod1.SourceStudio',23,35),
          'docs':('TP','mod13','in.otrail.extensions.docs.DocsModule',90,30),
          'device':('Device Shell','mod15','in.otrail.extensions.device.DeviceShell',85,30),
          'shell-manager':('DEBIAN','mod3','in.otrail.extensions.mod1.DebianShell',85,35),
-         'kb':('KB','mod14','in.otrail.extensions.kb.KeyboardModule',74,30)}
+         'kb':('KB','mod14','in.otrail.extensions.kb.KeyboardModule',91,30)}
 name,mid,entry,min_app,min_sdk=modules[args.module]
 # Vendored pure-Java libraries (for example the ZXing QR codec) are linked into the
 # module DEX because a downloaded module cannot rely on host-only classes.
@@ -83,7 +83,7 @@ notes={'god':'Three-column landscape controls; existing GOD settings, drafts, so
        'docs':'Optional draggable landscape keyboard and Debian storage mounts.',
        'device':'Android device shell, per-backend command discovery and Vulkan compute.',
        'shell-manager':'Debian and Android PTY tabs, explicit capsules, FILES integration, and a collapsible action menu.',
-       'kb':'Fast two-thumb typing: key gaps select the nearest key, overlapping presses type in touch-down order, and backspace repeat follows its own finger.'}[args.module]
+       'kb':'The keyboard preview follows USB and Bluetooth hardware keyboard availability.'}[args.module]
 release=dict(manifest,url='https://raw.githubusercontent.com/viskie/oTrail0/'+args.ref+'/modules/releases/'+output.name,sha256=hashlib.sha256(output.read_bytes()).hexdigest(),sizeBytes=output.stat().st_size,notes=notes)
 if args.module=='god':
  previous=next(item for item in catalog['versions'] if item['id']=='mod1');release.update(installSalt=previous['installSalt'],installHash=previous['installHash'])

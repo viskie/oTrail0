@@ -1,5 +1,9 @@
 # Installable builds
 
+## 0.5.17 RC 1
+
+Compact action shortcuts such as Save(s). USB and Bluetooth typing keyboards suppress on-screen input while Debian Shell stays available. KB 1.0.3 applies the same policy to its preview.
+
 ## 0.5.16
 
 Adds the shared cls button and keyboard controls, blocks on-screen keyboards when a physical or Bluetooth keyboard is connected, and makes the module actions button draggable with a new map button. Updates modules to use the shared button class.
