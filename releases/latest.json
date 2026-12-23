@@ -1,8 +1,8 @@
 {
-  "versionCode": 92,
-  "versionName": "0.5.18-rc.1",
-  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.18-rc.1-debug.apk",
-  "sha256": "eac9d7de103dd605f22a420d2a5e85c83f7732b39cd2ec3a3c59558aef2c5153",
-  "sizeBytes": 44470086,
-  "notes": "Ctrl+Plus toggles the map menu; each menu row shows its own shortcut. Ctrl+/ opens the extensions drawer. Debian Shell uses Ctrl+Alt for app actions."
+  "versionCode": 93,
+  "versionName": "0.5.19-rc.1",
+  "apkUrl": "https://raw.githubusercontent.com/viskie/oTrail0/main/releases/oTraiL-0.5.19-rc.1-debug.apk",
+  "sha256": "245e2b25f75909fc2e8ecf9a8a2a135745159e85a8000a5d46b4c9084bb8cc15",
+  "sizeBytes": 42548449,
+  "notes": "Landscape Debian Shell action menu adds Project tree. FILES project picker opens any configured local, app-data, phone or SFTP folder."
 }

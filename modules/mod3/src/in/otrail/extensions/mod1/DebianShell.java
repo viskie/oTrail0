@@ -113,6 +113,9 @@ public final class DebianShell implements ModuleV1 {
     this.activity = activity;
     this.host = host;
     this.closed = false;
+    // The shell and its project browser share the wide layout. The user can
+    // return to portrait through Android rotation settings without losing tabs.
+    activity.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
     predictor = new WordPredictor(host.privateDirectory());
     try {
       activity.getWindow().setSoftInputMode(
@@ -262,6 +265,7 @@ public final class DebianShell implements ModuleV1 {
 
     String[][] items = {
         {"Files", "files"},
+        {"Project tree", "project"},
         {"Capsule", "capsule"},
         {"</> GOD", "god"},
         {">_ START", "start"},
@@ -1313,6 +1317,9 @@ public final class DebianShell implements ModuleV1 {
             new String[]{"Browse files","Open terminal here","Insert path","SCP sync"},
             (d,i)->{if(i==3)scpSync();else pickPath(i);}).show();
         break;
+      case "project":
+        openProjectTree();
+        break;
       case "capsule":
         capsule();
 
@@ -1330,6 +1337,15 @@ public final class DebianShell implements ModuleV1 {
         repair();
         break;
     }
+  }
+
+  private void openProjectTree() {
+    try {
+      if (host.moduleVersion("mod8").isEmpty()) throw new IOException("Install and activate FILES");
+      Intent pick = new Intent().setClassName(activity, "in.otrail.ModuleActivity")
+          .putExtra("id", "mod8").putExtra("tpPicker", "project");
+      activity.startActivityForResult(pick, TERMINAL_HERE);
+    } catch (Exception error) { show(error.toString()); }
   }
 
   private void pickPath(int action){

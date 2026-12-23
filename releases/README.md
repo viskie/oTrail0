@@ -1,5 +1,9 @@
 # Installable builds
 
+## 0.5.19 RC 1
+
+Landscape Debian Shell action menu adds Project tree. FILES project picker opens any configured local, app-data, phone or SFTP folder.
+
 ## 0.5.18 RC 1
 
 Ctrl+Plus toggles the map menu; each menu row shows its own shortcut. Ctrl+/ opens the extensions drawer. Debian Shell uses Ctrl+Alt for app actions.
