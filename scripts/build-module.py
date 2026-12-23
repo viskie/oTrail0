@@ -21,7 +21,7 @@ modules={'god':('GOD','mod1','in.otrail.extensions.mod1.SourceStudio',23,35),
          'opay':('UPI-Pe','mod12','in.otrail.extensions.opay.OpayModule',64,30),
          'docs':('TP','mod13','in.otrail.extensions.docs.DocsModule',90,30),
          'device':('Device Shell','mod15','in.otrail.extensions.device.DeviceShell',85,30),
-         'shell-manager':('DEBIAN','mod3','in.otrail.extensions.mod1.DebianShell',85,35),
+         'shell-manager':('SHELLS','mod3','in.otrail.extensions.mod1.DebianShell',85,35),
          'kb':('KB','mod14','in.otrail.extensions.kb.KeyboardModule',91,30)}
 name,mid,entry,min_app,min_sdk=modules[args.module]
 # Vendored pure-Java libraries (for example the ZXing QR codec) are linked into the

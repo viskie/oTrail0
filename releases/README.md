@@ -1,5 +1,9 @@
 # Installable builds
 
+## TP 1.4.5 and SHELLS 2.2.3
+
+TP keeps its Debian TTY broker alive across shell/tree toggles and exposes PIN SHELL. The former Debian Shell module is displayed as SHELLS while retaining module ID mod3.
+
 ## TP 1.4.4
 
 TP forces landscape while open and adds a menu action to toggle the left pane between Debian shell and FILES project tree. FILES supplies local, app-data, phone and configured SFTP folders.

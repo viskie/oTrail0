@@ -297,7 +297,7 @@ public final class DocsModule implements ModuleV1 {
     treeTabButton=chip("TREE",()->setLeftTreeMode(true));
     tabs.addView(shellTabButton,new LinearLayout.LayoutParams(0,dp(30),1));
     tabs.addView(treeTabButton,new LinearLayout.LayoutParams(0,dp(30),1));
-    resetShellButton=chip("RESET SHELL",()->resetShell());
+    resetShellButton=chip("PIN SHELL",()->pinShell());
     tabs.addView(resetShellButton,new LinearLayout.LayoutParams(dp(96),dp(30)));
     leftPane.addView(tabs,new LinearLayout.LayoutParams(-1,dp(32)));
     leftContent=new FrameLayout(activity);
@@ -346,6 +346,13 @@ public final class DocsModule implements ModuleV1 {
   private void resetShell(){
     if(leftContent!=null&&terminal==null)ensureTerminal();
     if(terminal!=null)terminal.resetShell();
+  }
+
+  private void pinShell(){
+    boolean pinned=!prefs().getBoolean("pinnedShell",false);
+    prefs().edit().putBoolean("pinnedShell",pinned).apply();
+    if(resetShellButton!=null)resetShellButton.setText(pinned?"PINNED":"PIN SHELL");
+    toast(pinned?"Debian TTY pinned for this TP workspace":"Debian TTY unpinned");
   }
 
   private void pickProject(){
