@@ -145,6 +145,7 @@ public final class DocsModule implements ModuleV1 {
   @Override public View create(Activity activity, Host host) throws Exception {
     this.activity = activity;
     this.host = host;
+    activity.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
     window = new FrameLayout(activity);
     window.setBackgroundColor(BG);
     home = buildHome();
@@ -2014,9 +2015,14 @@ public final class DocsModule implements ModuleV1 {
 
   private void openMenu() {
     final String[] labels = {"Save as…", "Find & replace", "Document info", "Back to files",
-        "Close editor", "Editor and terminal settings"};
+        "Close editor", "Editor and terminal settings", "Toggle left shell / project tree"};
     chooser("TP", labels, index -> {
       if (index == 5) cfg();
+      else if (index == 6) {
+        if (!landscape()) activity.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+        updatePane();
+        setLeftTreeMode(!leftTreeMode);
+      }
       else if (index == 0) save(true);
       else if (index == 1) showFind();
       else if (index == 2) documentInfo();

@@ -1,5 +1,9 @@
 # Installable builds
 
+## TP 1.4.4
+
+TP forces landscape while open and adds a menu action to toggle the left pane between Debian shell and FILES project tree. FILES supplies local, app-data, phone and configured SFTP folders.
+
 ## 0.5.19 RC 1
 
 Landscape Debian Shell action menu adds Project tree. FILES project picker opens any configured local, app-data, phone or SFTP folder.
