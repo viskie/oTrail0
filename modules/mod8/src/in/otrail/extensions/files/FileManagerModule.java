@@ -74,6 +74,8 @@ public final class FileManagerModule implements ModuleV1 {
   private int pdfPage, pdfPageCount;
   private float pdfZoom = 1f;
   private String rootKey = "debian";
+  /** First removable volume exposed by Android, when the device has an SD card. */
+  private File sdCardRoot;
   private File current;
   private final Map<String, File> lastPaths = new HashMap<>();
   private File clipSource;
@@ -99,6 +101,7 @@ public final class FileManagerModule implements ModuleV1 {
     pickMode=activity.getIntent().getStringExtra("tpPicker");
     projectPicker="project".equals(pickMode);
     remotes = new RemoteFolders(activity);
+    sdCardRoot = findSdCardRoot();
     for(String id:remotes.prefs.getAll().keySet()) {
       try {remoteProfiles.put(id,remotes.read(id));}
       catch(Exception e){logError("remote-profile-unreadable",e);}
@@ -418,6 +421,8 @@ public final class FileManagerModule implements ModuleV1 {
     rootChips.removeAllViews();
     rootChips.addView(rootChip("DEBIAN", "debian"));
     rootChips.addView(rootChip("PHONE", "phone"));
+    if (sdCardRoot != null && sdCardRoot.isDirectory() && sdCardRoot.canRead())
+      rootChips.addView(rootChip("SD CARD", "sdcard"));
     rootChips.addView(rootChip("APP DATA", "app"));
     for(Map.Entry<String,org.json.JSONObject> item:remoteProfiles.entrySet()){
       org.json.JSONObject profile=item.getValue();
@@ -1558,8 +1563,28 @@ public final class FileManagerModule implements ModuleV1 {
 
   private File root(String key) {
     if ("phone".equals(key)) return Environment.getExternalStorageDirectory();
+    if ("sdcard".equals(key)) return sdCardRoot == null
+        ? new File("/this-sd-card-is-not-present") : sdCardRoot;
     if ("app".equals(key)) return activity.getFilesDir();
     return new File(new File(activity.getFilesDir(), "modules/data/mod1"), "debian/rootfs");
+  }
+
+  private File findSdCardRoot() {
+    try {
+      File primary = Environment.getExternalStorageDirectory().getCanonicalFile();
+      File[] volumes = activity.getExternalFilesDirs(null);
+      if (volumes == null) return null;
+      for (File appDir : volumes) {
+        if (appDir == null) continue;
+        File volume = appDir;
+        for (int i = 0; i < 4 && volume != null; i++) volume = volume.getParentFile();
+        if (volume == null) continue;
+        File candidate = volume.getCanonicalFile();
+        if (!candidate.equals(primary) && Environment.isExternalStorageRemovable(candidate)
+            && candidate.isDirectory() && candidate.canRead()) return candidate;
+      }
+    } catch (Exception error) { logError("sd-card-discovery-failed", error); }
+    return null;
   }
 
   private boolean needsAllFiles() {
