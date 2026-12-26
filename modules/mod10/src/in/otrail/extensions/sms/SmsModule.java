@@ -422,6 +422,13 @@ public final class SmsModule implements ModuleV1 {
     return name == null ? address : name;
   }
 
+  /** Stable conversation key; carrier THREAD_ID values are not reliable across updates. */
+  private String canonicalThreadKey(String address) {
+    String value = digits(address == null ? "" : address);
+    if (value.length() > 10 && value.startsWith("91")) value = value.substring(value.length() - 10);
+    return value.isEmpty() ? (address == null ? "" : address.trim().toLowerCase(Locale.US)) : value;
+  }
+
   private void loadInbox() {
     if (activity == null || inboxBody == null) return;
     if (!granted(Manifest.permission.READ_SMS)) {
@@ -454,8 +461,7 @@ public final class SmsModule implements ModuleV1 {
               && !(address != null && address.toLowerCase(Locale.US).contains(filter))
               && !name.toLowerCase(Locale.US).contains(filter)
               && !(body != null && body.toLowerCase(Locale.US).contains(filter))) continue;
-          String key = address == null ? "" : digits(address);
-          if (key.isEmpty()) key = address;
+          String key = canonicalThreadKey(address);
           if (threads.containsKey(key)) continue;
           threads.put(key, new ThreadItem(address, body, cursor.getLong(2), cursor.getLong(3),
               cursor.getInt(4) == 0));
@@ -557,19 +563,11 @@ public final class SmsModule implements ModuleV1 {
       String problem = null;
       Cursor cursor = null;
       try {
-        String selection;
-        String[] arguments;
-        if (id > 0) {
-          selection = Telephony.Sms.THREAD_ID + "=?";
-          arguments = new String[]{Long.toString(id)};
-        } else {
-          selection = Telephony.Sms.ADDRESS + "=?";
-          arguments = new String[]{address};
-        }
         cursor = activity.getContentResolver().query(Telephony.Sms.CONTENT_URI,
             new String[]{Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE,
-                Telephony.Sms.TYPE}, selection, arguments, Telephony.Sms.DATE + " ASC");
+                Telephony.Sms.TYPE}, null, null, Telephony.Sms.DATE + " ASC");
         if (cursor != null) while (cursor.moveToNext()) {
+          if (!canonicalThreadKey(address).equals(canonicalThreadKey(cursor.getString(0)))) continue;
           messages.add(new Message(cursor.getString(0), cursor.getString(1), cursor.getLong(2),
               cursor.getInt(3)));
           if (messages.size() > 300) messages.remove(0);

@@ -239,6 +239,8 @@ public final class PhoneModule implements ModuleV1 {
     content.addView(pad);
     liveCalls = new in.otrail.DialCallPanel(activity);
     content.addView(liveCalls);
+    Button saveLive = chip("SAVE ACTIVE NUMBER", () -> editContact("", number));
+    content.addView(saveLive, new LinearLayout.LayoutParams(-1, dp(34)));
     details.addView(content);
     screen.addView(details,new LinearLayout.LayoutParams(-1,0,1));
 
@@ -583,8 +585,8 @@ public final class PhoneModule implements ModuleV1 {
   /** Opens the system contacts editor, preserving account selection and sync policy. */
   private void editContact(String name, String phone) {
     if (activity == null || phone == null || phone.trim().isEmpty()) return;
-    Intent intent = new Intent(ContactsContract.Intents.Insert.ACTION);
-    intent.setType(ContactsContract.RawContacts.CONTENT_TYPE);
+    Intent intent = new Intent("android.intent.action.INSERT_OR_EDIT");
+    intent.setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE);
     intent.putExtra(ContactsContract.Intents.Insert.PHONE, phone);
     if (name != null && !name.isEmpty())
       intent.putExtra(ContactsContract.Intents.Insert.NAME, name);
