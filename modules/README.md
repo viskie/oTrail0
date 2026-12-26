@@ -17,3 +17,6 @@ GOD 4.2.0 owns the shared Debian image. Debian Shell 2.0.0 is the map launcher a
 Build host first with `. /src/android-build-env/environment.sh` and `./gradlew assembleDebug testDebugUnitTest lintDebug exportGodRuntime`. `scripts/build-god.py prepare` creates tool packs from pinned public dependencies; `package` compiles the separate module, packages source and signs the catalog. Publisher private material is read from `~/.local/share/otrail/` and must stay outside Git. Preserve old version files and catalog entries; bump versions for changes to published packages.
 
 Read mod1/README.md for first-toolchain limits and setup. The first engine supports app Java rebuilds, and explicitly rejects unsupported resource/build-system changes. No external app or remote compiler is used.
+
+
+PHONE 1.2.2 adds save/update contact actions to recents and contacts. SMS 1.1.2 groups inbox rows by normalized carrier address and keeps the newest message first.

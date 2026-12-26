@@ -484,6 +484,9 @@ public final class PhoneModule implements ModuleV1 {
       TextView phone = label(contact.number, 11, CYAN);
       row.addView(phone);
     }
+    Button edit = chip(contact.name.isEmpty() ? "SAVE CONTACT" : "UPDATE CONTACT",
+        () -> editContact(contact.name, contact.number));
+    row.addView(edit, new LinearLayout.LayoutParams(-1, dp(32)));
     row.setOnClickListener(view -> {
       number = contact.number;
       numberView.setText(number);
@@ -568,11 +571,25 @@ public final class PhoneModule implements ModuleV1 {
     TextView callNow = label("CALL", 11, GREEN);
     callNow.setPadding(dp(10), dp(4), dp(4), dp(4));
     row.addView(callNow);
+    Button save = chip(call.name.isEmpty() ? "SAVE" : "EDIT", () -> editContact(call.name, call.number));
+    row.addView(save, new LinearLayout.LayoutParams(dp(64), -2));
     row.setOnClickListener(view -> call(call.number));
     LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
     params.setMargins(0, dp(2), 0, dp(2));
     row.setLayoutParams(params);
     return row;
+  }
+
+  /** Opens the system contacts editor, preserving account selection and sync policy. */
+  private void editContact(String name, String phone) {
+    if (activity == null || phone == null || phone.trim().isEmpty()) return;
+    Intent intent = new Intent(ContactsContract.Intents.Insert.ACTION);
+    intent.setType(ContactsContract.RawContacts.CONTENT_TYPE);
+    intent.putExtra(ContactsContract.Intents.Insert.PHONE, phone);
+    if (name != null && !name.isEmpty())
+      intent.putExtra(ContactsContract.Intents.Insert.NAME, name);
+    try { activity.startActivity(intent); }
+    catch (Exception error) { hostLog("contact-editor-failed", error); setStatus("Contacts editor unavailable", RED); }
   }
 
   private String when(long time) {
